@@ -67,6 +67,20 @@ export default function Login() {
   const handleOAuth = async (provider: "google" | "apple") => {
     setOauthLoading(provider);
     try {
+      // Fora dos domínios do Lovable (ex.: Vercel) o broker do Lovable não
+      // funciona: usa o OAuth nativo do Supabase (Google configurado no projeto).
+      const onLovableHost = /(^|\.)(lovable\.app|lovableproject\.com|lovable\.dev)$/.test(window.location.hostname);
+      if (!onLovableHost) {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider,
+          options: { redirectTo: window.location.origin },
+        });
+        if (error) {
+          toast({ title: "Erro ao entrar", description: error.message, variant: "destructive" });
+          setOauthLoading(null);
+        }
+        return;
+      }
       const result = await lovable.auth.signInWithOAuth(provider, {
         redirect_uri: window.location.origin,
       });
