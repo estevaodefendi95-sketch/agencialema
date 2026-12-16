@@ -381,8 +381,8 @@ export default function Dashboard() {
           <h2 className="text-2xl font-bold tracking-tight">
             {greeting}{firstName ? `, ${firstName}` : ""}
           </h2>
-          <p className="text-sm text-muted-foreground capitalize">
-            {format(new Date(), "EEEE, d 'de' MMMM", { locale: ptBR })}
+          <p className="text-sm text-muted-foreground">
+            {format(new Date(), "EEEE, d 'de' MMMM", { locale: ptBR }).replace(/^./, (c) => c.toUpperCase())}
           </p>
         </div>
         {isAdmin && (

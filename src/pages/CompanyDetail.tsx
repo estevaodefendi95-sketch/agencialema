@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { CompanyTasks } from "@/components/CompanyTasks";
@@ -299,6 +300,13 @@ export default function CompanyDetail() {
         </CardContent>
       </Card>
 
+      <Tabs defaultValue="tarefas" className="space-y-4">
+        <TabsList>
+          <TabsTrigger value="tarefas">Tarefas</TabsTrigger>
+          <TabsTrigger value="planejamento">Planejamento anual</TabsTrigger>
+          <TabsTrigger value="projetos">Projetos ({activeProjects.length})</TabsTrigger>
+        </TabsList>
+        <TabsContent value="tarefas" className="mt-0">
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Tarefas do cliente</CardTitle>
@@ -309,6 +317,8 @@ export default function CompanyDetail() {
         </CardContent>
       </Card>
 
+        </TabsContent>
+        <TabsContent value="planejamento" className="mt-0">
       <Card>
         <CardHeader>
           <CardTitle className="text-lg">Planejamento anual</CardTitle>
@@ -319,6 +329,8 @@ export default function CompanyDetail() {
         </CardContent>
       </Card>
 
+        </TabsContent>
+        <TabsContent value="projetos" className="mt-0 space-y-4">
       <div className="flex items-center justify-between">
         <h3 className="text-lg font-semibold flex items-center gap-2">
           <FolderKanban className="h-5 w-5 text-primary" /> Projetos
@@ -397,6 +409,9 @@ export default function CompanyDetail() {
           })}
         </div>
       )}
+
+        </TabsContent>
+      </Tabs>
 
       {/* Novo Projeto */}
       <Dialog open={open} onOpenChange={setOpen}>
