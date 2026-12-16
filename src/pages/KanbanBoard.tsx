@@ -38,6 +38,7 @@ import { KanbanCardBody } from "@/components/KanbanCardBody";
 import { NewTaskDialog } from "@/components/NewTaskDialog";
 import { TaskCalendarView } from "@/components/TaskCalendarView";
 import { ProjectTimeline } from "@/components/ProjectTimeline";
+import { ProjectOverview } from "@/components/ProjectOverview";
 import { ProjectDashboard } from "@/components/ProjectDashboard";
 import { ToastAction } from "@/components/ui/toast";
 
@@ -213,9 +214,9 @@ export default function KanbanBoard() {
   const [editColumnLabel, setEditColumnLabel] = useState("");
   const [deleteColumnId, setDeleteColumnId] = useState<string | null>(null);
 
-  const [viewMode, setViewMode] = useState<"kanban" | "lista" | "calendario" | "cronograma" | "painel" | "planejamento" | "apresentacao">(() => {
+  const [viewMode, setViewMode] = useState<"kanban" | "lista" | "calendario" | "cronograma" | "painel" | "visao_geral" | "planejamento" | "apresentacao">(() => {
     const tabParam = searchParams.get("tab");
-    if (tabParam === "planejamento" || tabParam === "apresentacao" || tabParam === "cronograma" || tabParam === "painel") return tabParam;
+    if (tabParam === "planejamento" || tabParam === "apresentacao" || tabParam === "cronograma" || tabParam === "painel" || tabParam === "visao_geral") return tabParam;
     if (!projectId) return "kanban";
     return (localStorage.getItem(`view-mode-${projectId}`) as any) || "kanban";
   });
@@ -446,7 +447,7 @@ export default function KanbanBoard() {
     })();
   }, [printOpen, tasks]);
 
-  const toggleViewMode = (mode: "kanban" | "lista" | "calendario" | "cronograma" | "painel" | "planejamento" | "apresentacao") => {
+  const toggleViewMode = (mode: "kanban" | "lista" | "calendario" | "cronograma" | "painel" | "visao_geral" | "planejamento" | "apresentacao") => {
     setViewMode(mode);
     if (projectId) localStorage.setItem(`view-mode-${projectId}`, mode);
   };
@@ -954,6 +955,7 @@ export default function KanbanBoard() {
       <div className="flex flex-wrap items-center gap-2">
           <div className="flex w-full items-center gap-1 overflow-x-auto border-b">
             {([
+              ["visao_geral", FileText, "Visão geral"],
               ["kanban", LayoutGrid, "Quadro"],
               ["lista", List, "Lista"],
               ["calendario", CalendarDays, "Calendário"],
@@ -1160,7 +1162,15 @@ export default function KanbanBoard() {
       </div>
       </div>
 
-      {viewMode === "cronograma" ? (
+      {viewMode === "visao_geral" ? (
+        <ProjectOverview
+          projectId={projectId!}
+          canEdit={canEdit}
+          members={members as any}
+          totalTasks={tasks.filter((t) => !t.parent_task_id).length}
+          doneTasks={tasks.filter((t) => !t.parent_task_id && t.status === "concluido").length}
+        />
+      ) : viewMode === "cronograma" ? (
         <ProjectTimeline tasks={tasks.filter(matchesAssignee)} columns={columns} onOpenTask={setSelectedTask} />
       ) : viewMode === "painel" ? (
         <ProjectDashboard tasks={tasks} columns={columns} onOpenTask={setSelectedTask} />
