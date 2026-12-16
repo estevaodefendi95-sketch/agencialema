@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, Building2, FolderKanban, Users, Bell, LogOut, Sun, Moon, Settings, CalendarDays, UserCircle, ChevronRight, CheckSquare, Upload, FileLock2, Star,
+  LayoutDashboard, Building2, Users, Bell, LogOut, Sun, Moon, Settings, CalendarDays, UserCircle, ChevronRight, CheckSquare, Upload, FileLock2, Star,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
@@ -75,7 +75,6 @@ export function AppSidebar() {
       defaultOpen: false,
       items: [
         { title: "Empresas", url: "/empresas", icon: Building2 },
-        { title: "Projetos", url: "/projetos", icon: FolderKanban },
         ...(canEdit ? [{ title: "Equipe", url: "/equipe", icon: Users }] : []),
       ],
     },
