@@ -1,3 +1,4 @@
+import { InstagramIcon } from "@/components/InstagramIcon";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
@@ -256,7 +257,7 @@ export default function CompanyDetail() {
                   )}
                   {company.instagram_url && (
                     <a href={company.instagram_url} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary transition-colors" title="Instagram">
-                      <Camera className="h-4 w-4" />
+                      <InstagramIcon className="h-4 w-4" />
                     </a>
                   )}
                 </div>
