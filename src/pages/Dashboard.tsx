@@ -37,9 +37,13 @@ type PendingTask = {
   title: string;
   due_date: string | null;
   priority: "baixa" | "media" | "alta" | "urgente";
-  project_id: string;
+  status: string;
+  project_id: string | null;
   projects: { name: string } | null;
 };
+
+type ClientHealth = { id: string; name: string; open: number; overdue: number };
+type TeamLoad = { id: string; name: string; open: number };
 
 type Reminder = {
   id: string;
@@ -101,7 +105,9 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const location = useLocation();
   const [stats, setStats] = useState({ companies: 0, projects: 0, tasks: 0, pendingUsers: 0, overdue: 0 });
-  const [pendingTasks, setPendingTasks] = useState<PendingTask[]>([]);
+  const [myOpen, setMyOpen] = useState<PendingTask[]>([]);
+  const [clientHealth, setClientHealth] = useState<ClientHealth[]>([]);
+  const [teamLoad, setTeamLoad] = useState<TeamLoad[]>([]);
   const [activity, setActivity] = useState<ActivityItem[]>([]);
 
   const [noteContent, setNoteContent] = useState("");
@@ -146,20 +152,57 @@ export default function Dashboard() {
   // `user` muda.
   const loadPending = useCallback(async () => {
     if (!user) return;
-    const today = format(new Date(), "yyyy-MM-dd");
     const { data } = await supabase
       .from("tasks")
       .select("id, title, due_date, priority, status, project_id, projects(name)")
       .eq("assigned_to", user.id)
-      .or(`due_date.lt.${today},priority.eq.urgente`)
+      .not("status", "in", "(aprovado,concluido)")
       .order("due_date", { ascending: true, nullsFirst: false })
-      .limit(20);
-
-    const filtered = ((data || []) as any[])
-      .filter((t) => t.status !== "aprovado" && t.status !== "concluido")
-      .slice(0, 5);
-    setPendingTasks(filtered as PendingTask[]);
+      .limit(500);
+    setMyOpen((data || []) as unknown as PendingTask[]);
   }, [user]);
+
+  // Visão do gestor (só admin): carga por pessoa e saúde por cliente.
+  useEffect(() => {
+    if (!isAdmin) return;
+    (async () => {
+      const today = format(new Date(), "yyyy-MM-dd");
+      const [{ data: openTasks }, { data: profs }] = await Promise.all([
+        supabase
+          .from("tasks")
+          .select("assigned_to, due_date, projects(company_id, companies(id, name))")
+          .not("status", "in", "(aprovado,concluido)")
+          .limit(3000),
+        supabase.from("profiles").select("id, full_name, nickname").eq("status", "aprovado"),
+      ]);
+      const names = new Map<string, string>();
+      ((profs || []) as any[]).forEach((p) => names.set(p.id, p.nickname?.trim() || p.full_name || "Sem nome"));
+      const byUser = new Map<string, number>();
+      const byCompany = new Map<string, ClientHealth>();
+      ((openTasks || []) as any[]).forEach((t) => {
+        if (t.assigned_to) byUser.set(t.assigned_to, (byUser.get(t.assigned_to) || 0) + 1);
+        const c = t.projects?.companies;
+        if (c?.id) {
+          const cur = byCompany.get(c.id) || { id: c.id, name: c.name, open: 0, overdue: 0 };
+          cur.open += 1;
+          if (t.due_date && t.due_date < today) cur.overdue += 1;
+          byCompany.set(c.id, cur);
+        }
+      });
+      setTeamLoad(
+        [...byUser.entries()]
+          .map(([id, open]) => ({ id, name: names.get(id) || "Sem nome", open }))
+          .sort((x, y) => y.open - x.open)
+          .slice(0, 8),
+      );
+      setClientHealth([...byCompany.values()].sort((x, y) => y.overdue - x.overdue || y.open - x.open));
+    })();
+  }, [isAdmin]);
+
+  async function completeTask(id: string) {
+    setMyOpen((prev) => prev.filter((t) => t.id !== id));
+    await supabase.from("tasks").update({ status: "concluido" }).eq("id", id);
+  }
 
   // Refaz ao montar (inclui revisitar /dashboard) e sempre que `user` muda —
   // não fica preso a rodar só uma vez por sessão.
@@ -273,6 +316,53 @@ export default function Dashboard() {
     await supabase.from("user_reminders").delete().eq("id", id);
   }
 
+  const todayStr = format(new Date(), "yyyy-MM-dd");
+  const weekEndStr = format(new Date(Date.now() + 6 * 86400000), "yyyy-MM-dd");
+  const overdueTasks = myOpen.filter((t) => t.due_date && t.due_date < todayStr);
+  const todayTasks = myOpen.filter((t) => t.due_date === todayStr);
+  const weekCount = myOpen.filter((t) => t.due_date && t.due_date >= todayStr && t.due_date <= weekEndStr).length;
+  const noDateCount = myOpen.filter((t) => !t.due_date).length;
+  const myCounters = [
+    { label: "Abertas", value: myOpen.length, to: "/minhas-tarefas?view=lista", tone: "" },
+    { label: "Atrasadas", value: overdueTasks.length, to: "/minhas-tarefas?view=lista&due=overdue", tone: "text-red-600" },
+    { label: "Vencem na semana", value: weekCount, to: "/minhas-tarefas?view=lista&due=week", tone: "" },
+    { label: "Sem data", value: noDateCount, to: "/minhas-tarefas?view=lista&due=no_date", tone: "text-muted-foreground" },
+  ];
+  const maxLoad = Math.max(1, ...teamLoad.map((t) => t.open));
+
+  function MyDayRow({ t }: { t: PendingTask }) {
+    const late = !!t.due_date && t.due_date < todayStr;
+    return (
+      <div
+        className="flex items-center gap-2 px-3 py-2 hover:bg-accent/40 cursor-pointer text-sm"
+        onClick={() => navigate(t.project_id ? `/projetos/${t.project_id}?task=${t.id}` : `/minhas-tarefas?task=${t.id}`)}
+      >
+        <button
+          type="button"
+          aria-label="Concluir tarefa"
+          onClick={(e) => { e.stopPropagation(); completeTask(t.id); }}
+          className="h-[18px] w-[18px] shrink-0 rounded-full border border-muted-foreground/50 text-transparent hover:border-emerald-500 hover:text-emerald-500 flex items-center justify-center transition-colors"
+        >
+          <Check className="h-3 w-3" strokeWidth={3} />
+        </button>
+        <span className="flex-1 min-w-0 truncate">{t.title}</span>
+        {t.projects?.name && (
+          <span className="hidden sm:inline text-[11px] text-muted-foreground border rounded-md px-1.5 max-w-[120px] truncate">{t.projects.name}</span>
+        )}
+        {(t.priority === "alta" || t.priority === "urgente") && (
+          <Badge variant="secondary" className={cn("text-[10px] px-1.5 py-0", t.priority === "urgente" ? "bg-red-100 text-red-800" : "bg-orange-100 text-orange-800")}>
+            {priorityLabel[t.priority]}
+          </Badge>
+        )}
+        {t.due_date && (
+          <span className={cn("text-xs shrink-0", late ? "text-red-600 font-medium" : "text-muted-foreground")}>
+            {t.due_date === todayStr ? "Hoje" : format(new Date(t.due_date + "T00:00:00"), "d MMM", { locale: ptBR }).replace(".", "")}
+          </span>
+        )}
+      </div>
+    );
+  }
+
   const cards = [
     ...(isAdmin ? [{ title: "Empresas", value: stats.companies, icon: Building2, color: "text-primary", link: "/empresas" }] : []),
     { title: "Projetos", value: stats.projects, icon: FolderKanban, color: "text-primary", link: "/projetos" },
@@ -365,39 +455,41 @@ export default function Dashboard() {
         ))}
       </div>
 
+      <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
+        {myCounters.map((c) => (
+          <Card key={c.label} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(c.to)}>
+            <CardContent className="p-4">
+              <p className="text-xs text-muted-foreground">{c.label}</p>
+              <p className={cn("text-2xl font-semibold mt-1", c.tone)}>{c.value}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
       <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-base">
-              <AlertCircle className="h-5 w-5 text-destructive" /> Minhas pendências
+              <AlertCircle className="h-5 w-5 text-primary" /> Meu dia
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            {pendingTasks.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Você está em dia! 🎉</p>
+          <CardContent className="p-0">
+            {overdueTasks.length === 0 && todayTasks.length === 0 ? (
+              <p className="text-sm text-muted-foreground px-4 pb-4">Você está em dia! 🎉</p>
             ) : (
-              <div className="space-y-2">
-                {pendingTasks.map((t) => (
-                  <button
-                    key={t.id}
-                    onClick={() => navigate(`/projetos/${t.project_id}?task=${t.id}`)}
-                    className="w-full text-left p-2.5 rounded-lg border bg-card hover:bg-accent/50 transition-colors"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <span className="text-sm font-medium">{t.title}</span>
-                      <Badge variant="outline" className="shrink-0">
-                        <span className={cn("h-2 w-2 rounded-full mr-1.5", priorityColor[t.priority])} />
-                        {priorityLabel[t.priority]}
-                      </Badge>
-                    </div>
-                    {t.projects?.name && (
-                      <p className="text-xs text-muted-foreground mt-1 flex items-center gap-1">
-                        <FolderKanban className="h-3 w-3" />
-                        {t.projects.name}
-                      </p>
-                    )}
-                  </button>
-                ))}
+              <div className="divide-y">
+                {todayTasks.length > 0 && (
+                  <div>
+                    <p className="px-3 py-1.5 text-xs text-muted-foreground bg-muted/40">Hoje</p>
+                    {todayTasks.slice(0, 6).map((t) => <MyDayRow key={t.id} t={t} />)}
+                  </div>
+                )}
+                {overdueTasks.length > 0 && (
+                  <div>
+                    <p className="px-3 py-1.5 text-xs text-red-700 bg-red-50">Atrasadas ({overdueTasks.length})</p>
+                    {overdueTasks.slice(0, 6).map((t) => <MyDayRow key={t.id} t={t} />)}
+                  </div>
+                )}
               </div>
             )}
           </CardContent>
@@ -436,6 +528,66 @@ export default function Dashboard() {
           </CardContent>
         </Card>
       </div>
+
+      {isAdmin && (
+        <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Building2 className="h-5 w-5 text-primary" /> Saúde por cliente
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              {clientHealth.length === 0 ? (
+                <p className="text-sm text-muted-foreground px-4 pb-4">Nenhuma tarefa aberta</p>
+              ) : (
+                <div className="divide-y max-h-[360px] overflow-y-auto">
+                  {clientHealth.map((c) => {
+                    const late = c.open > 0 ? c.overdue / c.open : 0;
+                    const dot = c.overdue === 0 ? "bg-emerald-500" : late > 0.3 ? "bg-red-500" : "bg-amber-500";
+                    return (
+                      <button
+                        key={c.id}
+                        onClick={() => navigate(`/empresas/${c.id}`)}
+                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-accent/40"
+                      >
+                        <span className={cn("h-2 w-2 rounded-full shrink-0", dot)} />
+                        <span className="flex-1 min-w-0 truncate">{c.name}</span>
+                        <span className="text-xs text-muted-foreground shrink-0">
+                          {c.overdue > 0 ? <span className="text-red-600">{c.overdue} atrasadas</span> : `${c.open} abertas`}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <CheckSquare className="h-5 w-5 text-primary" /> Carga da equipe
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2.5">
+              {teamLoad.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Sem dados</p>
+              ) : (
+                teamLoad.map((m) => (
+                  <div key={m.id} className="flex items-center gap-2 text-sm">
+                    <span className="w-24 truncate">{m.name}</span>
+                    <div className="flex-1 h-1.5 rounded-full bg-muted">
+                      <div className="h-1.5 rounded-full bg-primary" style={{ width: `${Math.round((m.open / maxLoad) * 100)}%` }} />
+                    </div>
+                    <span className="text-xs text-muted-foreground w-6 text-right">{m.open}</span>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }
