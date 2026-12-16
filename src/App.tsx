@@ -1,5 +1,6 @@
+import { useEffect } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes, Navigate, Outlet, useLocation } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -26,6 +27,7 @@ import Profile from "@/pages/Profile";
 
 import Notifications from "@/pages/Notifications";
 import MyTasks from "@/pages/MyTasks";
+import OAuthConsent from "@/pages/OAuthConsent";
 import Team from "@/pages/Team";
 import ClientLanding from "@/pages/ClientLanding";
 import ClientPortal from "@/pages/ClientPortal";
@@ -69,6 +71,21 @@ function RequireAdmin() {
   return <Outlet />;
 }
 
+// Depois do login, volta para a tela de consentimento OAuth (se foi de lá que veio).
+function OAuthReturn() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  useEffect(() => {
+    if (!user) return;
+    let target: string | null = null;
+    try {
+      target = sessionStorage.getItem("oauth-return");
+    } catch { /* ignore */ }
+    if (target && target.startsWith("/oauth/consent")) navigate(target, { replace: true });
+  }, [user, navigate]);
+  return null;
+}
+
 function AppRoutes() {
   const { user, loading } = useAuth();
 
@@ -81,7 +98,10 @@ function AppRoutes() {
   }
 
   return (
+    <>
+    <OAuthReturn />
     <Routes>
+      <Route path="/oauth/consent" element={<OAuthConsent />} />
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
       <Route path="/c/:slug" element={<ClientLanding />} />
       <Route element={<RequireAuth />}>
@@ -113,6 +133,7 @@ function AppRoutes() {
         </Route>
       </Route>
     </Routes>
+    </>
   );
 }
 
