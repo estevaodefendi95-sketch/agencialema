@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
-import { ListFilter, Plus, GripVertical, Calendar, CalendarDays, ThumbsUp, RotateCcw, ImageIcon, Play, LayoutGrid, List, ArrowUpDown, Pencil, Check, X, Trash2, Palette, History, Undo2, Users, User, FileText, CheckSquare, Upload, Printer, MessageSquare, Eye, EyeOff, Clock, ClipboardList, CornerDownRight, FolderKanban } from "lucide-react";
+import { ListFilter, Plus, GripVertical, Calendar, CalendarDays, ThumbsUp, RotateCcw, ImageIcon, Play, LayoutGrid, List, ArrowUpDown, Pencil, Check, X, Trash2, Palette, History, Undo2, Users, User, FileText, CheckSquare, Upload, Printer, MessageSquare, Eye, EyeOff, Clock, ClipboardList, CornerDownRight, FolderKanban, BarChart3 } from "lucide-react";
 import { useCalendarColorMode } from "@/hooks/useCalendarColorMode";
 import { TaskAssigneeChip } from "@/components/TaskAssigneeChip";
 import { getEntityColor, TEAM_COLOR_PALETTE } from "@/lib/colorPalette";
@@ -37,6 +37,8 @@ import { AssigneeAvatar } from "@/components/AssigneeAvatar";
 import { KanbanCardBody } from "@/components/KanbanCardBody";
 import { NewTaskDialog } from "@/components/NewTaskDialog";
 import { TaskCalendarView } from "@/components/TaskCalendarView";
+import { ProjectTimeline } from "@/components/ProjectTimeline";
+import { ProjectDashboard } from "@/components/ProjectDashboard";
 import { ToastAction } from "@/components/ui/toast";
 
 const COLOR_PALETTE = [
@@ -211,9 +213,9 @@ export default function KanbanBoard() {
   const [editColumnLabel, setEditColumnLabel] = useState("");
   const [deleteColumnId, setDeleteColumnId] = useState<string | null>(null);
 
-  const [viewMode, setViewMode] = useState<"kanban" | "lista" | "calendario" | "planejamento" | "apresentacao">(() => {
+  const [viewMode, setViewMode] = useState<"kanban" | "lista" | "calendario" | "cronograma" | "painel" | "planejamento" | "apresentacao">(() => {
     const tabParam = searchParams.get("tab");
-    if (tabParam === "planejamento" || tabParam === "apresentacao") return tabParam;
+    if (tabParam === "planejamento" || tabParam === "apresentacao" || tabParam === "cronograma" || tabParam === "painel") return tabParam;
     if (!projectId) return "kanban";
     return (localStorage.getItem(`view-mode-${projectId}`) as any) || "kanban";
   });
@@ -444,7 +446,7 @@ export default function KanbanBoard() {
     })();
   }, [printOpen, tasks]);
 
-  const toggleViewMode = (mode: "kanban" | "lista" | "calendario" | "planejamento" | "apresentacao") => {
+  const toggleViewMode = (mode: "kanban" | "lista" | "calendario" | "cronograma" | "painel" | "planejamento" | "apresentacao") => {
     setViewMode(mode);
     if (projectId) localStorage.setItem(`view-mode-${projectId}`, mode);
   };
@@ -955,6 +957,8 @@ export default function KanbanBoard() {
               ["kanban", LayoutGrid, "Quadro"],
               ["lista", List, "Lista"],
               ["calendario", CalendarDays, "Calendário"],
+              ["cronograma", Clock, "Cronograma"],
+              ["painel", BarChart3, "Painel"],
               ["planejamento", ClipboardList, "Planejamento"],
               ["apresentacao", Eye, "Apresentação"],
             ] as const).map(([mode, Icon, label]) => (
@@ -1156,7 +1160,11 @@ export default function KanbanBoard() {
       </div>
       </div>
 
-      {viewMode === "planejamento" ? (
+      {viewMode === "cronograma" ? (
+        <ProjectTimeline tasks={tasks.filter(matchesAssignee)} columns={columns} onOpenTask={setSelectedTask} />
+      ) : viewMode === "painel" ? (
+        <ProjectDashboard tasks={tasks} columns={columns} onOpenTask={setSelectedTask} />
+      ) : viewMode === "planejamento" ? (
         <PresentationBuilder projectId={projectId!} projectName={projectName} />
       ) : viewMode === "apresentacao" ? (
         <PresentationsTab
