@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import {
-  LayoutDashboard, Building2, FolderKanban, Users, Bell, LogOut, Sun, Moon, Settings, CalendarDays, UserCircle, ChevronRight, CheckSquare, Upload, FileLock2,
+  LayoutDashboard, Building2, FolderKanban, Users, Bell, LogOut, Sun, Moon, Settings, CalendarDays, UserCircle, ChevronRight, CheckSquare, Upload, FileLock2, Star,
 } from "lucide-react";
 import { NavLink } from "@/components/NavLink";
 import { useAuth } from "@/contexts/AuthContext";
@@ -17,6 +17,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Button } from "@/components/ui/button";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
 import { cn } from "@/lib/utils";
+import { useFavoriteProjects } from "@/hooks/useFavoriteProjects";
 
 const COMPANIES_OPEN_KEY = "sidebar-empresas-open";
 
@@ -32,6 +33,7 @@ export function AppSidebar() {
   const { app_name, logo_url } = useAppSettings();
   const collapsed = state === "collapsed";
   const location = useLocation();
+  const { favorites } = useFavoriteProjects();
 
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
   const [companiesOpen, setCompaniesOpen] = useState(() => {
@@ -241,6 +243,29 @@ export function AppSidebar() {
         </div>
       </SidebarHeader>
       <SidebarContent>
+        {!collapsed && favorites.length > 0 && (
+          <SidebarGroup>
+            <SidebarGroupLabel className="text-xs uppercase tracking-wider text-muted-foreground">Favoritos</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {favorites.map((f) => (
+                  <SidebarMenuItem key={f.id}>
+                    <SidebarMenuButton asChild>
+                      <NavLink
+                        to={`/projetos/${f.id}`}
+                        className="hover:bg-sidebar-accent/50"
+                        activeClassName="bg-sidebar-accent text-sidebar-primary font-medium"
+                      >
+                        <Star className="mr-2 h-4 w-4 fill-yellow-400 text-yellow-400" />
+                        <span className="truncate">{f.name}</span>
+                      </NavLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
         {sections.map((section) => {
           // Modo colapsado: sem agrupamento visual, só ícones
           if (collapsed) {

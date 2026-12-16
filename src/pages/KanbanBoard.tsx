@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
-import { ListFilter, Plus, GripVertical, Calendar, CalendarDays, ThumbsUp, RotateCcw, ImageIcon, Play, LayoutGrid, List, ArrowUpDown, Pencil, Check, X, Trash2, Palette, History, Undo2, Users, User, FileText, CheckSquare, Upload, Printer, MessageSquare, Eye, EyeOff, Clock, ClipboardList, CornerDownRight, FolderKanban, BarChart3 } from "lucide-react";
+import { ListFilter, Plus, GripVertical, Calendar, CalendarDays, ThumbsUp, RotateCcw, ImageIcon, Play, LayoutGrid, List, ArrowUpDown, Pencil, Check, X, Trash2, Palette, History, Undo2, Users, User, FileText, CheckSquare, Upload, Printer, MessageSquare, Eye, EyeOff, Clock, ClipboardList, CornerDownRight, FolderKanban, BarChart3, Star } from "lucide-react";
 import { useCalendarColorMode } from "@/hooks/useCalendarColorMode";
 import { TaskAssigneeChip } from "@/components/TaskAssigneeChip";
 import { getEntityColor, TEAM_COLOR_PALETTE } from "@/lib/colorPalette";
@@ -151,6 +151,7 @@ export default function KanbanBoard() {
   const { id: projectId } = useParams<{ id: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
   const { isAdmin, user, canEdit, avatarUrl } = useAuth();
+  const { isFavorite, toggle: toggleFavorite } = useFavoriteProjects();
   const { toast } = useToast();
   const appSettings = useAppSettings();
 
@@ -908,7 +909,20 @@ export default function KanbanBoard() {
           )}
           <div>
             {companyName && <p className="text-xs text-muted-foreground">{companyName}</p>}
-            <h2 className="text-2xl font-bold">{projectName}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-2xl font-bold">{projectName}</h2>
+              {projectId && (
+                <button
+                  type="button"
+                  onClick={() => toggleFavorite(projectId)}
+                  title={isFavorite(projectId) ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+                  aria-label={isFavorite(projectId) ? "Remover dos favoritos" : "Adicionar aos favoritos"}
+                  className="rounded p-1 hover:bg-accent"
+                >
+                  <Star className={`h-5 w-5 ${isFavorite(projectId) ? "fill-yellow-400 text-yellow-400" : "text-muted-foreground"}`} />
+                </button>
+              )}
+            </div>
           </div>
           {/* Team Avatars */}
           {(() => {
