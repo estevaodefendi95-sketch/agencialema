@@ -10,6 +10,7 @@ export interface TimelineTask {
   title: string;
   status: string;
   due_date: string | null;
+  start_date?: string | null;
   color?: string | null;
   parent_task_id?: string | null;
 }
@@ -78,7 +79,7 @@ export function ProjectTimeline({
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setStart((s) => addDays(s, 7))} aria-label="Próxima semana">
           <ChevronRight className="h-4 w-4" />
         </Button>
-        <span className="text-xs text-muted-foreground">Cada marcador é o prazo da tarefa. Clique para abrir.</span>
+        <span className="text-xs text-muted-foreground">A barra vai da data de início ao prazo; sem início, vira um marcador no prazo. Clique para abrir.</span>
       </div>
 
       <div className="overflow-auto max-h-[70vh]">
@@ -130,8 +131,13 @@ export function ProjectTimeline({
               </div>
               {list.map((t) => {
                 const due = t.due_date ? parseISO(t.due_date) : null;
-                const idx = due ? differenceInCalendarDays(due, start) : -1;
-                const inRange = idx >= 0 && idx < SPAN_DAYS;
+                const startD = t.start_date ? parseISO(t.start_date) : null;
+                const begin = startD && due && startD <= due ? startD : due;
+                const idx = begin ? differenceInCalendarDays(begin, start) : -1;
+                const endIdx = due ? differenceInCalendarDays(due, start) : -1;
+                const inRange = !!due && endIdx >= 0 && idx < SPAN_DAYS;
+                const barStart = Math.max(idx, 0);
+                const barEnd = Math.min(endIdx, SPAN_DAYS - 1);
                 const overdue = !!due && t.status !== "concluido" && due < new Date(new Date().setHours(0, 0, 0, 0));
                 return (
                   <div key={t.id} className="flex border-b hover:bg-accent/30 group">
@@ -155,15 +161,15 @@ export function ProjectTimeline({
                       {inRange && (
                         <button
                           onClick={() => onOpenTask(t.id)}
-                          className="absolute top-1.5 h-6 rounded-md text-[10px] font-medium text-white px-1.5 truncate shadow-sm hover:brightness-110"
+                          className="absolute top-1.5 h-6 rounded-md text-[10px] font-medium text-white px-1.5 truncate shadow-sm hover:brightness-110 text-left"
                           style={{
-                            left: idx * DAY_W + 2,
-                            width: DAY_W - 4,
+                            left: barStart * DAY_W + 2,
+                            width: (barEnd - barStart + 1) * DAY_W - 4,
                             background: overdue ? "#ef4444" : t.status === "concluido" ? "#22c55e" : t.color || col.color,
                           }}
-                          title={`${t.title} — ${format(due!, "d 'de' MMM", { locale: ptBR })}`}
+                          title={`${t.title} — ${startD ? format(begin!, "d MMM", { locale: ptBR }) + " a " : ""}${format(due!, "d 'de' MMM", { locale: ptBR })}`}
                         >
-                          {format(due!, "d")}
+                          {barEnd > barStart ? t.title : format(due!, "d")}
                         </button>
                       )}
                     </div>

@@ -81,6 +81,7 @@ export default function TaskDetail({ taskId, onClose, onTaskDeleted, projectMemb
   const [editDesc, setEditDesc] = useState("");
   const [editPriority, setEditPriority] = useState("");
   const [editDueDate, setEditDueDate] = useState("");
+  const [editStartDate, setEditStartDate] = useState("");
   const [hasDueTime, setHasDueTime] = useState(false);
   const [editDueTime, setEditDueTime] = useState("");
   const [editReminderMinutes, setEditReminderMinutes] = useState("none");
@@ -157,6 +158,7 @@ export default function TaskDetail({ taskId, onClose, onTaskDeleted, projectMemb
       setEditDesc(t.description || "");
       setEditPriority(t.priority);
       setEditDueDate(t.due_date || "");
+      setEditStartDate((t as any).start_date || "");
       setHasDueTime(!!t.due_time);
       setEditDueTime(t.due_time ? t.due_time.slice(0, 5) : "");
       setEditReminderMinutes(t.reminder_minutes_before != null ? String(t.reminder_minutes_before) : "none");
@@ -317,6 +319,7 @@ export default function TaskDetail({ taskId, onClose, onTaskDeleted, projectMemb
     if (editDesc !== (task.description || "")) { updates.description = editDesc || null; changes.push("Descrição atualizada"); }
     if (editPriority !== task.priority) { updates.priority = editPriority; changes.push(`Prioridade: ${task.priority} → ${editPriority}`); }
     if (editDueDate !== (task.due_date || "")) { updates.due_date = editDueDate || null; changes.push("Prazo atualizado"); }
+    if (editStartDate !== ((task as any).start_date || "")) { updates.start_date = editStartDate || null; changes.push("Data de início atualizada"); }
 
     const newDueTime = hasDueTime && editDueTime ? editDueTime : null;
     const currentDueTime = task.due_time ? task.due_time.slice(0, 5) : null;
@@ -629,6 +632,7 @@ export default function TaskDetail({ taskId, onClose, onTaskDeleted, projectMemb
   const checkFieldChange = (field: string, value: string) => {
     if (field === "priority") setEditPriority(value);
     if (field === "due_date") setEditDueDate(value);
+    if (field === "start_date") setEditStartDate(value);
     if (field === "assigned_to") setEditAssignedTo(value);
     setHasChanges(true);
   };
@@ -1014,6 +1018,16 @@ export default function TaskDetail({ taskId, onClose, onTaskDeleted, projectMemb
                       ))}
                     </SelectContent>
                   </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label className="text-xs text-muted-foreground">Início</Label>
+                  <Input
+                    type="date"
+                    value={editStartDate}
+                    max={editDueDate || undefined}
+                    onChange={(e) => checkFieldChange("start_date", e.target.value)}
+                    className="h-9 text-sm"
+                  />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-xs text-muted-foreground">Prazo</Label>
