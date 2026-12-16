@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
+import { CompanyTasks } from "@/components/CompanyTasks";
 import { AnnualPlan } from "@/components/AnnualPlan";
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -294,6 +295,16 @@ export default function CompanyDetail() {
         <CardContent>
           <Separator className="mb-4" />
           <CompanyDocuments companyId={company.id} canManage={canEdit} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">Tarefas do cliente</CardTitle>
+          <CardDescription>Todas as tarefas dos projetos de {company.name}, em quadro ou calendário, com filtro por projeto.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <CompanyTasks companyId={company.id} companyName={company.name} canEdit={canEdit} />
         </CardContent>
       </Card>
 

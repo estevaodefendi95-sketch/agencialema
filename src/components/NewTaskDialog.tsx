@@ -214,6 +214,23 @@ export function NewTaskDialog({
       workflowLabels[r.user_id] = workflowLabels[r.user_id] ? `${workflowLabels[r.user_id]}, ${label}` : label;
     });
 
+  const [newProjectName, setNewProjectName] = useState("");
+  const createProjectInline = async () => {
+    if (!user || !ntCompany || !newProjectName.trim()) return;
+    const { data, error } = await (supabase.from("projects") as any)
+      .insert({ company_id: ntCompany, name: newProjectName.trim(), created_by: user.id })
+      .select("id, name, company_id, is_default")
+      .single();
+    if (error || !data) {
+      toast({ title: "Não foi possível criar o projeto", variant: "destructive" });
+      return;
+    }
+    setAllProjects((prev) => [...prev, data as any]);
+    setNtProject(data.id);
+    setNewProjectName("");
+    toast({ title: `Projeto "${data.name}" criado` });
+  };
+
   const createTask = async () => {
     if (!user || !ntTitle.trim()) return;
     if (!isPersonal && !fixedProjectId && !ntCompany) return;
@@ -369,6 +386,19 @@ export function NewTaskDialog({
               ))}
             </SelectContent>
           </Select>
+          {ntCompany && (
+            <div className="flex items-center gap-2 pt-1">
+              <Input
+                value={newProjectName}
+                onChange={(e) => setNewProjectName(e.target.value)}
+                placeholder="Ou crie um novo projeto"
+                className="h-8 text-sm"
+              />
+              <Button type="button" variant="outline" size="sm" disabled={!newProjectName.trim()} onClick={createProjectInline}>
+                Criar projeto
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
