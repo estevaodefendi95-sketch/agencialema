@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, ClipboardPaste, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardPaste, ListPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { AssigneeMultiSelect } from "@/components/AssigneeMultiSelect";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
 import { cn } from "@/lib/utils";
+import { format } from "date-fns";
 import { matchPerson, parsePlanTable } from "@/lib/annualPlanImport";
 
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
@@ -24,6 +25,7 @@ type Item = {
   description: string | null;
   position: number;
   assignees: string[];
+  taskId: string | null;
 };
 
 const nameOf = (p?: Profile) => p?.nickname?.trim() || p?.full_name || p?.email || "";
@@ -92,10 +94,59 @@ export function AnnualPlan({ companyId, canEdit }: { companyId: string; canEdit:
     load();
   };
 
+  async function generateTasks(month: number) {
+    const pending = items.filter((i) => i.month === month && !i.taskId);
+    if (pending.length === 0) {
+      toast({ title: "Todas as ações deste mês já viraram tarefas" });
+      return;
+    }
+    const { data: auth } = await supabase.auth.getUser();
+    const uid = auth.user?.id;
+    const { data: proj } = await supabase
+      .from("projects")
+      .select("id")
+      .eq("company_id", companyId)
+      .eq("is_default", true)
+      .maybeSingle();
+    if (!uid || !proj) {
+      toast({ title: "Este cliente não tem projeto Geral para receber as tarefas", variant: "destructive" });
+      return;
+    }
+    const due = format(new Date(year, month, 0), "yyyy-MM-dd");
+    let created = 0;
+    for (const it of pending) {
+      const { data: t, error } = await supabase
+        .from("tasks")
+        .insert({
+          project_id: proj.id,
+          title: it.category ? `${it.category}: ${it.title}` : it.title,
+          description: it.description,
+          priority: "media",
+          status: "a_fazer",
+          due_date: due,
+          assigned_to: it.assignees[0] ?? null,
+          created_by: uid,
+          position: 0,
+        } as any)
+        .select("id")
+        .single();
+      if (error || !t) continue;
+      if (it.assignees.length > 0) {
+        await (supabase.from as any)("task_assignees").insert(
+          it.assignees.map((u) => ({ task_id: t.id, user_id: u, added_by: uid })),
+        );
+      }
+      await (supabase.from as any)("annual_plan_items").update({ task_id: t.id }).eq("id", it.id);
+      created += 1;
+    }
+    toast({ title: `${created} ${created === 1 ? "tarefa criada" : "tarefas criadas"} em ${MONTHS[month - 1]}`, description: "Prazo no último dia do mês, no projeto Geral." });
+    load();
+  }
+
   const load = useCallback(async () => {
     setLoading(true);
     const { data } = await (supabase.from as any)("annual_plan_items")
-      .select("id, month, category, title, description, position, annual_plan_assignees(user_id)")
+      .select("id, month, category, title, description, position, task_id, annual_plan_assignees(user_id)")
       .eq("company_id", companyId)
       .eq("year", year)
       .order("position", { ascending: true })
@@ -108,6 +159,7 @@ export function AnnualPlan({ companyId, canEdit }: { companyId: string; canEdit:
         title: r.title,
         description: r.description,
         position: r.position,
+        taskId: r.task_id ?? null,
         assignees: (r.annual_plan_assignees || []).map((a: any) => a.user_id),
       })),
     );
@@ -238,6 +290,7 @@ export function AnnualPlan({ companyId, canEdit }: { companyId: string; canEdit:
                         <div className="flex flex-wrap items-center gap-2">
                           {it.category && <Badge variant="outline">{it.category}</Badge>}
                           <span className="font-medium">{it.title}</span>
+                          {it.taskId && <Badge variant="secondary" className="text-[10px]">Tarefa criada</Badge>}
                         </div>
                         {it.description && <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{it.description}</p>}
                       </div>
@@ -267,6 +320,11 @@ export function AnnualPlan({ companyId, canEdit }: { companyId: string; canEdit:
                       <Button variant="ghost" size="sm" className="gap-1" onClick={() => openForm(month)}>
                         <Plus className="h-4 w-4" /> Adicionar ação
                       </Button>
+                      {list.some((i) => !i.taskId) && (
+                        <Button variant="ghost" size="sm" className="gap-1" onClick={() => generateTasks(month)}>
+                          <ListPlus className="h-4 w-4" /> Gerar tarefas
+                        </Button>
+                      )}
                     </div>
                   )}
                 </div>
