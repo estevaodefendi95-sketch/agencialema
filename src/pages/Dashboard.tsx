@@ -363,96 +363,42 @@ export default function Dashboard() {
     );
   }
 
-  const cards = [
-    ...(isAdmin ? [{ title: "Empresas", value: stats.companies, icon: Building2, color: "text-primary", link: "/empresas" }] : []),
-    { title: "Projetos", value: stats.projects, icon: FolderKanban, color: "text-primary", link: "/projetos" },
-    { title: "Tarefas", value: stats.tasks, icon: CheckSquare, color: "text-primary", link: "/projetos" },
-    ...(isAdmin ? [{ title: "Aguardando Aprovação", value: stats.pendingUsers, icon: Clock, color: "text-warning", link: "/admin/usuarios?tab=pendentes" }] : []),
-    { title: "Atrasadas", value: stats.overdue, icon: AlertTriangle, color: "text-destructive", link: "/projetos" },
+  const firstName =
+    ((user?.user_metadata as any)?.full_name as string | undefined)?.split(" ")[0] || "";
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+  const adminChips = [
+    { label: "Empresas", value: stats.companies, to: "/empresas" },
+    { label: "Projetos", value: stats.projects, to: "/empresas" },
+    { label: "Tarefas", value: stats.tasks, to: "/empresas" },
+    ...(stats.pendingUsers > 0 ? [{ label: "Aguardando aprovação", value: stats.pendingUsers, to: "/admin/usuarios?tab=pendentes" }] : []),
   ];
 
   return (
-    <div className="space-y-6">
-      <h2 className="text-2xl font-bold">
-        {isAdmin ? "Painel do Administrador" : "Meus Projetos"}
-      </h2>
-      <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between text-base">
-              <span className="flex items-center gap-2">
-                <StickyNote className="h-5 w-5 text-primary" /> Anotações
-              </span>
-              {noteSaved && (
-                <span className="text-xs font-normal text-muted-foreground flex items-center gap-1">
-                  <Check className="h-3 w-3" /> Salvo
-                </span>
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <Textarea
-              value={noteContent}
-              onChange={(e) => handleNoteChange(e.target.value)}
-              placeholder="Escreva suas anotações..."
-              className="min-h-[160px] resize-y text-sm"
-            />
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <ListChecks className="h-5 w-5 text-primary" /> Lembretes
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {reminders.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhum lembrete</p>
-            ) : (
-              <div className="space-y-1.5">
-                {reminders.map((r) => (
-                  <div key={r.id} className="flex items-center gap-2 group">
-                    <Checkbox checked={r.done} onCheckedChange={() => toggleReminder(r)} />
-                    <span className={cn("text-sm flex-1", r.done && "line-through opacity-50")}>{r.text}</span>
-                    <button
-                      onClick={() => deleteReminder(r.id)}
-                      className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <div className="flex gap-2 pt-1">
-              <Input
-                value={newReminderText}
-                onChange={(e) => setNewReminderText(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && addReminder()}
-                placeholder="Novo lembrete..."
-                className="h-9 text-sm"
-              />
-              <Button size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={addReminder}>
-                <Plus className="h-4 w-4" />
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((card) => (
-          <Card key={card.title} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(card.link)}>
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-sm font-medium text-muted-foreground">{card.title}</CardTitle>
-              <card.icon className={`h-5 w-5 ${card.color}`} />
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold">{card.value}</div>
-            </CardContent>
-          </Card>
-        ))}
+    <div className="space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+        <div>
+          <h2 className="text-2xl font-bold tracking-tight">
+            {greeting}{firstName ? `, ${firstName}` : ""}
+          </h2>
+          <p className="text-sm text-muted-foreground capitalize">
+            {format(new Date(), "EEEE, d 'de' MMMM", { locale: ptBR })}
+          </p>
+        </div>
+        {isAdmin && (
+          <div className="flex flex-wrap gap-1.5">
+            {adminChips.map((c) => (
+              <button
+                key={c.label}
+                onClick={() => navigate(c.to)}
+                className="text-xs rounded-full border bg-card px-3 py-1 hover:bg-accent/50 transition-colors"
+              >
+                <span className="font-semibold">{c.value}</span>{" "}
+                <span className="text-muted-foreground">{c.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
@@ -460,134 +406,216 @@ export default function Dashboard() {
           <Card key={c.label} className="cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate(c.to)}>
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground">{c.label}</p>
-              <p className={cn("text-2xl font-semibold mt-1", c.tone)}>{c.value}</p>
+              <p className={cn("text-3xl font-semibold mt-1", c.tone)}>{c.value}</p>
             </CardContent>
           </Card>
         ))}
       </div>
 
-      <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <AlertCircle className="h-5 w-5 text-primary" /> Meu dia
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="p-0">
-            {overdueTasks.length === 0 && todayTasks.length === 0 ? (
-              <p className="text-sm text-muted-foreground px-4 pb-4">Você está em dia! 🎉</p>
-            ) : (
-              <div className="divide-y">
-                {todayTasks.length > 0 && (
-                  <div>
-                    <p className="px-3 py-1.5 text-xs text-muted-foreground bg-muted/40">Hoje</p>
-                    {todayTasks.slice(0, 6).map((t) => <MyDayRow key={t.id} t={t} />)}
-                  </div>
-                )}
-                {overdueTasks.length > 0 && (
-                  <div>
-                    <p className="px-3 py-1.5 text-xs text-red-700 bg-red-50">Atrasadas ({overdueTasks.length})</p>
-                    {overdueTasks.slice(0, 6).map((t) => <MyDayRow key={t.id} t={t} />)}
-                  </div>
-                )}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Activity className="h-5 w-5 text-primary" /> Atividade recente
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {activity.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhuma atividade recente</p>
-            ) : (
-              <div className="space-y-3">
-                {activity.map((a) => {
-                  const Icon = getActivityIcon(a.kind, a.action);
-                  return (
-                    <div key={a.id} className="flex items-start gap-2.5 text-sm">
-                      <Icon className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
-                      <div className="min-w-0">
-                        <p className="truncate">
-                          <span className="font-medium">{a.actorName}</span>{" "}
-                          <span className="text-muted-foreground">{a.label}</span>
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {formatDistanceToNow(new Date(a.created_at), { addSuffix: true, locale: ptBR })}
-                        </p>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {isAdmin && (
-        <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
+      <div className="grid gap-4 grid-cols-1 lg:grid-cols-3 items-start">
+        <div className="lg:col-span-2 space-y-4 min-w-0">
           <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Building2 className="h-5 w-5 text-primary" /> Saúde por cliente
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center justify-between text-base">
+                <span className="flex items-center gap-2">
+                  <AlertCircle className="h-5 w-5 text-primary" /> Meu dia
+                </span>
+                <button
+                  onClick={() => navigate("/minhas-tarefas?view=lista")}
+                  className="text-xs font-normal text-muted-foreground hover:text-foreground"
+                >
+                  Ver todas
+                </button>
               </CardTitle>
             </CardHeader>
             <CardContent className="p-0">
-              {clientHealth.length === 0 ? (
-                <p className="text-sm text-muted-foreground px-4 pb-4">Nenhuma tarefa aberta</p>
+              {overdueTasks.length === 0 && todayTasks.length === 0 ? (
+                <p className="text-sm text-muted-foreground px-4 pb-4">Você está em dia! 🎉</p>
               ) : (
-                <div className="divide-y max-h-[360px] overflow-y-auto">
-                  {clientHealth.map((c) => {
-                    const late = c.open > 0 ? c.overdue / c.open : 0;
-                    const dot = c.overdue === 0 ? "bg-emerald-500" : late > 0.3 ? "bg-red-500" : "bg-amber-500";
-                    return (
+                <div className="divide-y">
+                  {todayTasks.length > 0 && (
+                    <div>
+                      <p className="px-3 py-1.5 text-xs text-muted-foreground bg-muted/40">Hoje ({todayTasks.length})</p>
+                      {todayTasks.slice(0, 8).map((t) => <MyDayRow key={t.id} t={t} />)}
+                    </div>
+                  )}
+                  {overdueTasks.length > 0 && (
+                    <div>
+                      <p className="px-3 py-1.5 text-xs text-red-700 bg-red-50">Atrasadas ({overdueTasks.length})</p>
+                      {overdueTasks.slice(0, 8).map((t) => <MyDayRow key={t.id} t={t} />)}
+                    </div>
+                  )}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {isAdmin && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <Building2 className="h-5 w-5 text-primary" /> Saúde por cliente
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0">
+                {clientHealth.length === 0 ? (
+                  <p className="text-sm text-muted-foreground px-4 pb-4">Nenhuma tarefa aberta</p>
+                ) : (
+                  <div className="divide-y max-h-[420px] overflow-y-auto">
+                    {clientHealth.map((c) => {
+                      const late = c.open > 0 ? c.overdue / c.open : 0;
+                      const dot = c.overdue === 0 ? "bg-emerald-500" : late > 0.3 ? "bg-red-500" : "bg-amber-500";
+                      return (
+                        <button
+                          key={c.id}
+                          onClick={() => navigate(`/empresas/${c.id}`)}
+                          className="w-full flex items-center gap-3 px-3 py-2 text-sm text-left hover:bg-accent/40"
+                        >
+                          <span className={cn("h-2 w-2 rounded-full shrink-0", dot)} />
+                          <span className="flex-1 min-w-0 truncate">{c.name}</span>
+                          <div className="hidden sm:block w-24 h-1.5 rounded-full bg-muted shrink-0">
+                            <div
+                              className={cn("h-1.5 rounded-full", dot)}
+                              style={{ width: `${Math.round((1 - late) * 100)}%` }}
+                            />
+                          </div>
+                          <span className="text-xs text-muted-foreground shrink-0 w-20 text-right">
+                            {c.overdue > 0 ? <span className="text-red-600">{c.overdue} atrasadas</span> : `${c.open} abertas`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
+
+        <div className="space-y-4 min-w-0">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center justify-between text-base">
+                <span className="flex items-center gap-2">
+                  <ListChecks className="h-5 w-5 text-primary" /> Lembretes
+                </span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {reminders.length > 0 && (
+                <div className="space-y-1.5">
+                  {reminders.map((r) => (
+                    <div key={r.id} className="flex items-center gap-2 group">
+                      <Checkbox checked={r.done} onCheckedChange={() => toggleReminder(r)} />
+                      <span className={cn("text-sm flex-1", r.done && "line-through opacity-50")}>{r.text}</span>
                       <button
-                        key={c.id}
-                        onClick={() => navigate(`/empresas/${c.id}`)}
-                        className="w-full flex items-center gap-2 px-3 py-2 text-sm text-left hover:bg-accent/40"
+                        onClick={() => deleteReminder(r.id)}
+                        aria-label="Excluir lembrete"
+                        className="opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
                       >
-                        <span className={cn("h-2 w-2 rounded-full shrink-0", dot)} />
-                        <span className="flex-1 min-w-0 truncate">{c.name}</span>
-                        <span className="text-xs text-muted-foreground shrink-0">
-                          {c.overdue > 0 ? <span className="text-red-600">{c.overdue} atrasadas</span> : `${c.open} abertas`}
-                        </span>
+                        <Trash2 className="h-3.5 w-3.5" />
                       </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex gap-2">
+                <Input
+                  value={newReminderText}
+                  onChange={(e) => setNewReminderText(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && addReminder()}
+                  placeholder="Novo lembrete..."
+                  className="h-9 text-sm"
+                />
+                <Button size="icon" variant="outline" className="h-9 w-9 shrink-0" onClick={addReminder} aria-label="Adicionar lembrete">
+                  <Plus className="h-4 w-4" />
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center justify-between text-base">
+                <span className="flex items-center gap-2">
+                  <StickyNote className="h-5 w-5 text-primary" /> Anotações
+                </span>
+                {noteSaved && (
+                  <span className="text-xs font-normal text-muted-foreground flex items-center gap-1">
+                    <Check className="h-3 w-3" /> Salvo
+                  </span>
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Textarea
+                value={noteContent}
+                onChange={(e) => handleNoteChange(e.target.value)}
+                placeholder="Escreva suas anotações..."
+                className="min-h-[110px] resize-y text-sm"
+              />
+            </CardContent>
+          </Card>
+
+          {isAdmin && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <CheckSquare className="h-5 w-5 text-primary" /> Carga da equipe
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-2.5">
+                {teamLoad.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">Sem dados</p>
+                ) : (
+                  teamLoad.map((m) => (
+                    <div key={m.id} className="flex items-center gap-2 text-sm">
+                      <span className="w-24 truncate">{m.name}</span>
+                      <div className="flex-1 h-1.5 rounded-full bg-muted">
+                        <div className="h-1.5 rounded-full bg-primary" style={{ width: `${Math.round((m.open / maxLoad) * 100)}%` }} />
+                      </div>
+                      <span className="text-xs text-muted-foreground w-8 text-right">{m.open}</span>
+                    </div>
+                  ))
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Activity className="h-5 w-5 text-primary" /> Atividade recente
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {activity.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhuma atividade recente</p>
+              ) : (
+                <div className="space-y-3">
+                  {activity.slice(0, 6).map((a) => {
+                    const Icon = getActivityIcon(a.kind, a.action);
+                    return (
+                      <div key={a.id} className="flex items-start gap-2.5 text-sm">
+                        <Icon className="h-4 w-4 mt-0.5 shrink-0 text-muted-foreground" />
+                        <div className="min-w-0">
+                          <p className="truncate">
+                            <span className="font-medium">{a.actorName}</span>{" "}
+                            <span className="text-muted-foreground">{a.label}</span>
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {formatDistanceToNow(new Date(a.created_at), { addSuffix: true, locale: ptBR })}
+                          </p>
+                        </div>
+                      </div>
                     );
                   })}
                 </div>
               )}
             </CardContent>
           </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <CheckSquare className="h-5 w-5 text-primary" /> Carga da equipe
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2.5">
-              {teamLoad.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Sem dados</p>
-              ) : (
-                teamLoad.map((m) => (
-                  <div key={m.id} className="flex items-center gap-2 text-sm">
-                    <span className="w-24 truncate">{m.name}</span>
-                    <div className="flex-1 h-1.5 rounded-full bg-muted">
-                      <div className="h-1.5 rounded-full bg-primary" style={{ width: `${Math.round((m.open / maxLoad) * 100)}%` }} />
-                    </div>
-                    <span className="text-xs text-muted-foreground w-6 text-right">{m.open}</span>
-                  </div>
-                ))
-              )}
-            </CardContent>
-          </Card>
         </div>
-      )}
+      </div>
     </div>
   );
 }

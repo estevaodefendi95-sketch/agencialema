@@ -215,6 +215,7 @@ export default function KanbanBoard() {
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [editColumnLabel, setEditColumnLabel] = useState("");
   const [deleteColumnId, setDeleteColumnId] = useState<string | null>(null);
+  const [boardDragging, setBoardDragging] = useState(false);
 
   const [viewMode, setViewMode] = useState<"kanban" | "lista" | "calendario" | "cronograma" | "painel" | "visao_geral" | "planejamento" | "apresentacao">(() => {
     const tabParam = searchParams.get("tab");
@@ -1446,7 +1447,7 @@ export default function KanbanBoard() {
           focusDate={calendarFocusDate}
         />
       ) : (
-        <DragDropContext onDragEnd={onColumnDragEnd}>
+        <DragDropContext onDragStart={() => setBoardDragging(true)} onDragEnd={(r) => { setBoardDragging(false); onColumnDragEnd(r); }}>
           <Droppable
             droppableId="board-columns"
             direction="horizontal"
@@ -1476,7 +1477,7 @@ export default function KanbanBoard() {
           <div
             ref={(el) => { colProvided.innerRef(el); boardScrollRef.current = el; }}
             {...colProvided.droppableProps}
-            className="flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory md:snap-proximity scrollbar-hide px-1"
+            className={cn("flex gap-4 overflow-x-auto pb-4 scrollbar-hide px-1", !boardDragging && "snap-x snap-mandatory md:snap-none")}
             style={{ WebkitOverflowScrolling: 'touch' }}
           >
             {columns.map((col, colIdx) => (

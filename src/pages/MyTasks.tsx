@@ -117,6 +117,7 @@ export default function MyTasks() {
 
   const [tasks, setTasks] = useState<Task[]>([]);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [boardDragging, setBoardDragging] = useState(false);
 
   // Deep link (?task=<id>) usado por notificações e pelo Dashboard — abre a
   // tarefa direto ao carregar a página. O TaskDetail já busca a tarefa pelo
@@ -666,10 +667,10 @@ export default function MyTasks() {
         <>
           {/* === CARDS / KANBAN === */}
           {view === "cards" && (
-            <DragDropContext onDragEnd={onDragEnd}>
+            <DragDropContext onDragStart={() => setBoardDragging(true)} onDragEnd={(r) => { setBoardDragging(false); onDragEnd(r); }}>
               <div
                 ref={boardScrollRef}
-                className="flex gap-4 overflow-x-auto pb-4 snap-x snap-mandatory md:snap-proximity scrollbar-hide px-1"
+                className={cn("flex gap-4 overflow-x-auto pb-4 scrollbar-hide px-1", !boardDragging && "snap-x snap-mandatory md:snap-none")}
                 style={{ WebkitOverflowScrolling: 'touch' }}
               >
                 {statusColumns.map((col) => {
