@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Textarea } from "@/components/ui/textarea";
 import { CompanyTasks } from "@/components/CompanyTasks";
 import { AnnualPlan } from "@/components/AnnualPlan";
+import { WorkflowFlows } from "@/components/WorkflowFlows";
 import { Separator } from "@/components/ui/separator";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -304,6 +305,7 @@ export default function CompanyDetail() {
         <TabsList>
           <TabsTrigger value="tarefas">Tarefas</TabsTrigger>
           <TabsTrigger value="planejamento">Planejamento anual</TabsTrigger>
+          <TabsTrigger value="fluxos">Fluxos</TabsTrigger>
           <TabsTrigger value="projetos">Projetos ({activeProjects.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="tarefas" className="mt-0">
@@ -329,6 +331,17 @@ export default function CompanyDetail() {
         </CardContent>
       </Card>
 
+        </TabsContent>
+        <TabsContent value="fluxos" className="mt-0">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-lg">Fluxos de trabalho</CardTitle>
+              <CardDescription>Sequências de tarefas em cadeia para disparar em {company.name}.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <WorkflowFlows companyId={company.id} canEdit={canEdit} />
+            </CardContent>
+          </Card>
         </TabsContent>
         <TabsContent value="projetos" className="mt-0 space-y-4">
       <div className="flex items-center justify-between">
