@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, ClipboardPaste, Pencil, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { AssigneeMultiSelect } from "@/components/AssigneeMultiSelect";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
 import { cn } from "@/lib/utils";
+import { matchPerson, parsePlanTable } from "@/lib/annualPlanImport";
 
 const MONTHS = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
@@ -43,6 +44,53 @@ export function AnnualPlan({ companyId, canEdit }: { companyId: string; canEdit:
   const [fDescription, setFDescription] = useState("");
   const [fAssignees, setFAssignees] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+
+  const [importOpen, setImportOpen] = useState(false);
+  const [importText, setImportText] = useState("");
+  const [importing, setImporting] = useState(false);
+  const preview = useMemo(() => {
+    const { rows, skipped } = parsePlanTable(importText);
+    const withPeople = rows.map((r) => {
+      const ids: string[] = [];
+      const unknown: string[] = [];
+      r.people.forEach((n) => {
+        const id = matchPerson(n, profiles);
+        if (id) {
+          if (!ids.includes(id)) ids.push(id);
+        } else unknown.push(n);
+      });
+      return { ...r, ids, unknown };
+    });
+    return { rows: withPeople, skipped };
+  }, [importText, profiles]);
+
+  const runImport = async () => {
+    if (preview.rows.length === 0) return;
+    setImporting(true);
+    const counters: Record<number, number> = {};
+    items.forEach((i) => (counters[i.month] = Math.max(counters[i.month] || 0, i.position + 1)));
+    const payload = preview.rows.map((r) => {
+      const position = counters[r.month] || 0;
+      counters[r.month] = position + 1;
+      return { company_id: companyId, year, month: r.month, category: r.category || null, title: r.title, description: r.description || null, position };
+    });
+    const { data, error } = await (supabase.from as any)("annual_plan_items").insert(payload).select("id");
+    let err = error;
+    if (!err && data) {
+      const links: { item_id: string; user_id: string }[] = [];
+      (data as { id: string }[]).forEach((d, idx) => preview.rows[idx].ids.forEach((u) => links.push({ item_id: d.id, user_id: u })));
+      if (links.length) ({ error: err } = await (supabase.from as any)("annual_plan_assignees").insert(links));
+    }
+    setImporting(false);
+    if (err) {
+      toast({ title: "Não foi possível importar a tabela", variant: "destructive" });
+      return;
+    }
+    toast({ title: `${payload.length} ações importadas em ${year}` });
+    setImportOpen(false);
+    setImportText("");
+    load();
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -153,7 +201,14 @@ export function AnnualPlan({ companyId, canEdit }: { companyId: string; canEdit:
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <span className="text-xs text-muted-foreground">{items.length} {items.length === 1 ? "ação" : "ações"} no ano</span>
+        <div className="flex items-center gap-3">
+          <span className="text-xs text-muted-foreground">{items.length} {items.length === 1 ? "ação" : "ações"} no ano</span>
+          {canEdit && (
+            <Button variant="outline" size="sm" className="gap-1" onClick={() => setImportOpen(true)}>
+              <ClipboardPaste className="h-4 w-4" /> Importar tabela
+            </Button>
+          )}
+        </div>
       </div>
 
       {MONTHS.map((label, idx) => {
@@ -252,6 +307,45 @@ export function AnnualPlan({ companyId, canEdit }: { companyId: string; canEdit:
           <DialogFooter>
             <Button variant="ghost" onClick={() => setEditing(null)}>Cancelar</Button>
             <Button onClick={save} disabled={saving}>Salvar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={importOpen} onOpenChange={setImportOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Importar planejamento de {year}</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Cole a tabela do Docs ou da planilha com as colunas Mês, Categoria, Ação, Detalhes e Responsáveis (vários responsáveis separados por vírgula). Mês em branco usa o da linha de cima.
+          </p>
+          <Textarea value={importText} onChange={(e) => setImportText(e.target.value)} rows={6} placeholder="Cole aqui" />
+          {preview.rows.length > 0 && (
+            <div className="max-h-64 overflow-auto rounded-md border text-sm">
+              {preview.rows.map((r, i) => (
+                <div key={i} className="flex flex-wrap items-center gap-2 border-b px-3 py-2 last:border-b-0">
+                  <Badge variant="secondary">{MONTHS[r.month - 1]}</Badge>
+                  {r.category && <Badge variant="outline">{r.category}</Badge>}
+                  <span className="font-medium">{r.title}</span>
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {r.ids.map((u) => nameOf(profileById.get(u))).join(", ")}
+                  </span>
+                  {r.unknown.length > 0 && (
+                    <span className="w-full text-xs text-destructive">Não encontrei: {r.unknown.join(", ")} (a ação entra sem esse responsável)</span>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {importText.trim() && preview.rows.length === 0 && (
+            <p className="text-sm text-destructive">Não encontrei linhas válidas. Confira se a coluna Ação está preenchida e se há um mês.</p>
+          )}
+          {preview.skipped > 0 && <p className="text-xs text-muted-foreground">{preview.skipped} linhas ignoradas (sem ação ou sem mês).</p>}
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setImportOpen(false)}>Cancelar</Button>
+            <Button onClick={runImport} disabled={importing || preview.rows.length === 0}>
+              Importar {preview.rows.length || ""} {preview.rows.length === 1 ? "ação" : "ações"}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
