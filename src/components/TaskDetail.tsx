@@ -19,6 +19,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Send, Plus, CheckSquare, History, Image, Upload, X, Trash2, Pencil, Save, FileText, Download, ChevronDown, ChevronUp, User, Check, Clock, ListTree, Loader2 } from "lucide-react";
 import { REMINDER_OPTIONS } from "@/lib/taskReminders";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
+import { TaskDependencies } from "@/components/TaskDependencies";
 import { AssigneeMultiSelect } from "@/components/AssigneeMultiSelect";
 import { WORKFLOW_ROLES, workflowRoleLabel } from "@/lib/workflowRoles";
 
@@ -893,6 +894,10 @@ export default function TaskDetail({ taskId, onClose, onTaskDeleted, projectMemb
                 </p>
               )}
             </div>
+
+            <Separator />
+
+            <TaskDependencies taskId={taskId} projectId={task?.project_id || null} canEdit={canEdit} />
 
             <Separator />
 
