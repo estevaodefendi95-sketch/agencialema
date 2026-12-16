@@ -12,13 +12,13 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
-import { LayoutGrid, List, CalendarDays, FolderKanban, Filter, CheckSquare, User, Plus, GripVertical, CornerDownRight } from "lucide-react";
+import { LayoutGrid, List, CalendarDays, FolderKanban, Filter, CheckSquare, User, Plus, GripVertical, CornerDownRight, Check } from "lucide-react";
 import { formatDueTime } from "@/lib/taskReminders";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
 import TaskDetail from "@/components/TaskDetail";
 import { TaskAssigneeChip } from "@/components/TaskAssigneeChip";
 import { NewTaskDialog } from "@/components/NewTaskDialog";
-import { TaskCardMini } from "@/components/TaskCardMini";
+import { KanbanCardBody } from "@/components/KanbanCardBody";
 import { ColorSwatchPicker } from "@/components/ColorSwatchPicker";
 import { TaskCalendarView } from "@/components/TaskCalendarView";
 import { ToastAction } from "@/components/ui/toast";
@@ -112,7 +112,7 @@ export default function MyTasks() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { toast } = useToast();
 
-  const [view, setView] = useState<ViewMode>(() => (localStorage.getItem("mytasks-view") as ViewMode) || "cards");
+  const [view, setView] = useState<ViewMode>(() => (new URLSearchParams(window.location.search).get("view") as ViewMode) || (localStorage.getItem("mytasks-view") as ViewMode) || "cards");
   const { colorMode, setColorMode, getTaskColor: getTaskColorForMode } = useCalendarColorMode();
 
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -140,7 +140,7 @@ export default function MyTasks() {
 
   const [projectFilter, setProjectFilter] = useState<string>("all");
   const [priorityFilter, setPriorityFilter] = useState<string>("all");
-  const [dueFilter, setDueFilter] = useState<string>("all");
+  const [dueFilter, setDueFilter] = useState<string>(() => searchParams.get("due") || "all");
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   // Nova tarefa
@@ -400,6 +400,20 @@ export default function MyTasks() {
       setTasks((prev) => prev.map((x) => (x.id === t.id ? { ...x, status: t.status } : x)));
     }
   }
+
+  const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
+  const taskIdsKey = tasks.map((t) => t.id).join(",");
+  useEffect(() => {
+    if (!taskIdsKey) { setCommentCounts({}); return; }
+    let cancelled = false;
+    supabase.from("task_comments").select("task_id").in("task_id", taskIdsKey.split(",")).then(({ data }) => {
+      if (cancelled) return;
+      const m: Record<string, number> = {};
+      ((data || []) as any[]).forEach((c) => { m[c.task_id] = (m[c.task_id] || 0) + 1; });
+      setCommentCounts(m);
+    });
+    return () => { cancelled = true; };
+  }, [taskIdsKey]);
 
   // DnD: change status by column
   async function onDragEnd(result: DropResult) {
@@ -700,45 +714,21 @@ export default function MyTasks() {
                                           <GripVertical className="h-4 w-4 text-muted-foreground" />
                                         </div>
                                         <div className="flex-1 min-w-0">
-                                          <TaskCardMini
-                                            title={t.title}
-                                            isSubtask={!!t.parent_task_id}
-                                            completed={t.status === "concluido"}
-                                            onTitleClick={() => setSelectedTaskId(t.id)}
-                                            description={t.description}
-                                            badgesRow={
-                                              <>
-                                                {t.project_id ? (
-                                                  t.projects?.name && (
-                                                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                                                      <FolderKanban className="h-3 w-3" />
-                                                      {t.projects.name}
-                                                    </span>
-                                                  )
-                                                ) : (
-                                                  <Badge variant="outline" className="text-[10px]">Pessoal</Badge>
-                                                )}
-                                                <Badge className={`text-xs ${PRIORITY_BADGE_BG[t.priority] || ""}`} variant="secondary">
-                                                  {PRIORITY_LABEL[t.priority]}
-                                                </Badge>
-                                                {t.due_date && (
-                                                  <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                                                    <CalendarDays className="h-3 w-3" />
-                                                    {format(parseISO(t.due_date), "dd MMM", { locale: ptBR })}
-                                                    {t.due_time && ` ${formatDueTime(t.due_time)}`}
-                                                  </span>
-                                                )}
-                                                {canEdit && (
-                                                  <ColorSwatchPicker
-                                                    value={t.color}
-                                                    onChange={(c) => saveTaskColor(t.id, c)}
-                                                    allowNone
-                                                    triggerClassName="h-3.5 w-3.5 rounded-full shrink-0 border border-border ml-auto"
-                                                  />
-                                                )}
-                                              </>
-                                            }
+                                          <KanbanCardBody
+                                            task={{ title: t.title, status: t.status, priority: t.priority, due_date: t.due_date, due_time: t.due_time }}
+                                            parentTitle={t.project_id ? t.projects?.name : "Pessoal"}
+                                            commentCount={commentCounts[t.id] || 0}
                                             assignee={viewedName ? { avatarUrl: viewedAvatarUrl, name: viewedName } : null}
+                                            onOpen={() => setSelectedTaskId(t.id)}
+                                            onToggleDone={(e) => { e.stopPropagation(); toggleComplete(t, t.status !== "concluido"); }}
+                                            colorSlot={canEdit ? (
+                                              <ColorSwatchPicker
+                                                value={t.color}
+                                                onChange={(c) => saveTaskColor(t.id, c)}
+                                                allowNone
+                                                triggerClassName="h-3.5 w-3.5 rounded-full shrink-0 border border-border"
+                                              />
+                                            ) : undefined}
                                           />
                                         </div>
                                       </div>
@@ -800,11 +790,19 @@ export default function MyTasks() {
                       onClick={() => setSelectedTaskId(t.id)}
                       className="grid grid-cols-[auto_2fr_1fr_110px_130px_150px] gap-3 px-4 py-2.5 items-center hover:bg-accent/40 text-sm cursor-pointer"
                     >
-                      <Checkbox
-                        checked={t.status === "concluido"}
-                        onClick={(e) => e.stopPropagation()}
-                        onCheckedChange={(v) => toggleComplete(t, !!v)}
-                      />
+                      <button
+                        type="button"
+                        aria-label={t.status === "concluido" ? "Reabrir tarefa" : "Concluir tarefa"}
+                        onClick={(e) => { e.stopPropagation(); toggleComplete(t, t.status !== "concluido"); }}
+                        className={cn(
+                          "h-[18px] w-[18px] shrink-0 rounded-full border flex items-center justify-center transition-colors",
+                          t.status === "concluido"
+                            ? "bg-emerald-500 border-emerald-500 text-white"
+                            : "border-muted-foreground/50 text-transparent hover:border-emerald-500 hover:text-emerald-500",
+                        )}
+                      >
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </button>
                       <span className={cn("flex items-center gap-1 min-w-0 truncate", t.status === "concluido" && "line-through text-muted-foreground")}>
                         {t.parent_task_id && (
                           <span title="Subtarefa"><CornerDownRight className="h-3 w-3 text-muted-foreground shrink-0" /></span>
@@ -816,7 +814,7 @@ export default function MyTasks() {
                       ) : (
                         <Badge variant="outline" className="text-[10px] w-fit">Pessoal</Badge>
                       )}
-                      <span className="text-xs">
+                      <span className={cn("text-xs", t.due_date && t.due_date < format(new Date(), "yyyy-MM-dd") && t.status !== "concluido" && "text-red-600 font-medium")}>
                         {t.due_date ? `${format(parseISO(t.due_date), "dd/MM/yy")}${t.due_time ? ` ${formatDueTime(t.due_time)}` : ""}` : "—"}
                       </span>
                       <Badge variant="outline" className="text-[11px] max-w-full truncate" title={PRIORITY_LABEL[t.priority]}>

@@ -4,7 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
-import { CheckSquare, FolderKanban, CalendarDays } from "lucide-react";
+import { CheckSquare, FolderKanban, Check } from "lucide-react";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { cn } from "@/lib/utils";
@@ -218,39 +218,42 @@ export default function ClientTasks() {
                 <FolderKanban className="h-5 w-5 text-primary" />
                 {g.projectName}
               </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="rounded-lg border bg-card divide-y overflow-hidden">
                 {g.items.map((t) => {
                   const profile = t.assigned_to ? profiles[t.assigned_to] : null;
                   const assigneeName = profile?.nickname?.trim() || profile?.full_name || null;
+                  const done = t.status === "concluido" || t.status === "aprovado";
+                  const late = !!t.due_date && !done && t.due_date < format(new Date(), "yyyy-MM-dd");
                   return (
-                    <div key={t.id} className="rounded-xl border bg-card p-5 space-y-3 shadow-sm">
-                      <div className="flex items-start justify-between gap-3">
-                        <h3 className="font-medium leading-snug">{t.title}</h3>
-                        <Badge
-                          variant="secondary"
-                          className="shrink-0"
-                          style={{ backgroundColor: `${statusColorFor(t.project_id, t.status)}20`, color: statusColorFor(t.project_id, t.status) }}
-                        >
-                          {statusLabelFor(t.project_id, t.status)}
-                        </Badge>
-                      </div>
-                      {t.description && <p className="text-sm text-muted-foreground line-clamp-2">{t.description}</p>}
-                      <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground pt-1">
-                        <Badge variant="outline" className="gap-1.5">
-                          <span className={cn("h-2 w-2 rounded-full", priorityColor[t.priority])} />
+                    <div key={t.id} className="flex items-center gap-3 px-3 py-2.5 text-sm">
+                      <span
+                        className={cn(
+                          "h-[18px] w-[18px] shrink-0 rounded-full border flex items-center justify-center",
+                          done ? "bg-emerald-500 border-emerald-500 text-white" : "border-muted-foreground/50 text-transparent",
+                        )}
+                        aria-hidden="true"
+                      >
+                        <Check className="h-3 w-3" strokeWidth={3} />
+                      </span>
+                      <span className={cn("flex-1 min-w-0 truncate", done && "line-through text-muted-foreground")}>{t.title}</span>
+                      <Badge
+                        variant="secondary"
+                        className="shrink-0 text-[11px] hidden sm:inline-flex"
+                        style={{ backgroundColor: `${statusColorFor(t.project_id, t.status)}20`, color: statusColorFor(t.project_id, t.status) }}
+                      >
+                        {statusLabelFor(t.project_id, t.status)}
+                      </Badge>
+                      {(t.priority === "alta" || t.priority === "urgente") && (
+                        <Badge variant="secondary" className={cn("text-[10px] px-1.5 py-0", t.priority === "urgente" ? "bg-red-100 text-red-800" : "bg-orange-100 text-orange-800")}>
                           {priorityLabel[t.priority]}
                         </Badge>
-                        {t.due_date && (
-                          <span className="flex items-center gap-1">
-                            <CalendarDays className="h-3.5 w-3.5" />
-                            {format(new Date(t.due_date + "T00:00:00"), "d 'de' MMM", { locale: ptBR })}
-                          </span>
-                        )}
-                        <span className="flex items-center gap-1.5 ml-auto">
-                          <AssigneeAvatar url={profile?.avatar_url} name={assigneeName} />
-                          {assigneeName || "Sem responsável"}
+                      )}
+                      {t.due_date && (
+                        <span className={cn("text-xs shrink-0", late ? "text-red-600 font-medium" : "text-muted-foreground")}>
+                          {format(new Date(t.due_date + "T00:00:00"), "d MMM", { locale: ptBR }).replace(".", "")}
                         </span>
-                      </div>
+                      )}
+                      <AssigneeAvatar url={profile?.avatar_url} name={assigneeName} />
                     </div>
                   );
                 })}
