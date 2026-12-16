@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
-import PresentationView, { type PresentationData, type Block, type Post, type PostMediaRow } from "@/components/presentation/PresentationView";
+import PlanningPage from "@/components/presentation/PlanningPage";
+import { type PresentationData, type Block, type Post, type PostMediaRow } from "@/components/presentation/PresentationView";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, EyeOff } from "lucide-react";
 
@@ -94,7 +95,7 @@ export default function PresentationPreview() {
           </Link>
         </Button>
       </div>
-      <PresentationView pres={pres} blocks={blocks} posts={posts} postMedia={postMedia} />
+      <PlanningPage pres={pres} blocks={blocks} posts={posts} postMedia={postMedia} subtitle={isLive ? "publicado" : "rascunho"} />
     </div>
   );
 }

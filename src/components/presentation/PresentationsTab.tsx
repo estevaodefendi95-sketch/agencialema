@@ -10,7 +10,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Presentation, EyeOff, ShieldCheck, Pencil, Plus, Trash2 } from "lucide-react";
-import PresentationView, { type PresentationData, type Block, type Post, type PostMediaRow } from "./PresentationView";
+import PlanningPage from "./PlanningPage";
+import { type PresentationData, type Block, type Post, type PostMediaRow } from "./PresentationView";
 
 type Snapshot = {
   pres: PresentationData;
@@ -217,7 +218,7 @@ export function PresentationsTab({
           {previewLoading ? (
             <div className="text-center py-16 text-muted-foreground">Carregando...</div>
           ) : previewSnapshot ? (
-            <PresentationView
+            <PlanningPage
               pres={previewSnapshot.pres}
               blocks={previewSnapshot.blocks}
               posts={previewSnapshot.posts}
