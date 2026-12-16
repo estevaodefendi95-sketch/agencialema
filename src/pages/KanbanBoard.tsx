@@ -38,6 +38,7 @@ import { KanbanCardBody } from "@/components/KanbanCardBody";
 import { NewTaskDialog } from "@/components/NewTaskDialog";
 import { TaskCalendarView } from "@/components/TaskCalendarView";
 import { ProjectTimeline } from "@/components/ProjectTimeline";
+import { useFavoriteProjects } from "@/hooks/useFavoriteProjects";
 import { ProjectOverview } from "@/components/ProjectOverview";
 import { ProjectDashboard } from "@/components/ProjectDashboard";
 import { ToastAction } from "@/components/ui/toast";
