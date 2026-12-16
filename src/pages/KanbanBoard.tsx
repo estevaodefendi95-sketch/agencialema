@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
-import { Plus, GripVertical, Calendar, CalendarDays, ThumbsUp, RotateCcw, ImageIcon, Play, LayoutGrid, List, ArrowUpDown, Pencil, Check, X, Trash2, Palette, History, Undo2, Users, User, FileText, CheckSquare, Upload, Printer, MessageSquare, Eye, EyeOff, Clock, ClipboardList, CornerDownRight, FolderKanban } from "lucide-react";
+import { ListFilter, Plus, GripVertical, Calendar, CalendarDays, ThumbsUp, RotateCcw, ImageIcon, Play, LayoutGrid, List, ArrowUpDown, Pencil, Check, X, Trash2, Palette, History, Undo2, Users, User, FileText, CheckSquare, Upload, Printer, MessageSquare, Eye, EyeOff, Clock, ClipboardList, CornerDownRight, FolderKanban } from "lucide-react";
 import { useCalendarColorMode } from "@/hooks/useCalendarColorMode";
 import { TaskAssigneeChip } from "@/components/TaskAssigneeChip";
 import { getEntityColor, TEAM_COLOR_PALETTE } from "@/lib/colorPalette";
@@ -33,7 +34,7 @@ import { PresentationsTab } from "@/components/presentation/PresentationsTab";
 import { useAppSettings } from "@/hooks/useAppSettings";
 import { useScrollSnapIndex } from "@/hooks/useScrollSnapIndex";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
-import { TaskCardMini } from "@/components/TaskCardMini";
+import { KanbanCardBody } from "@/components/KanbanCardBody";
 import { NewTaskDialog } from "@/components/NewTaskDialog";
 import { TaskCalendarView } from "@/components/TaskCalendarView";
 import { ToastAction } from "@/components/ui/toast";
@@ -221,6 +222,8 @@ export default function KanbanBoard() {
     (localStorage.getItem(`sort-prazo-${projectId}`) as "asc" | "desc") || "asc"
   );
   const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
+  const [priorityFilter, setPriorityFilter] = useState<string>("all");
+  const [hideDone, setHideDone] = useState(false);
 
   // Per-task media visibility toggle (eye icon on cards)
   const [visibleMedia, setVisibleMedia] = useState<Record<string, boolean>>(() => {
@@ -525,10 +528,14 @@ export default function KanbanBoard() {
   };
 
   const matchesAssignee = (t: Task) => {
+    if (hideDone && t.status === "concluido") return false;
+    if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
     if (assigneeFilter === "all") return true;
     if (assigneeFilter === "none") return !t.assigned_to && !t.assignee_name;
     return t.assigned_to === assigneeFilter;
   };
+  const activeFilterCount =
+    (assigneeFilter !== "all" ? 1 : 0) + (priorityFilter !== "all" ? 1 : 0) + (hideDone ? 1 : 0);
 
   const openNewTaskForDay = (day: Date) => {
     setNewTaskDate(day);
@@ -559,7 +566,7 @@ export default function KanbanBoard() {
         assignee: t.assigned_to ? assigneeProfiles[t.assigned_to] ?? null : null,
         projects: { companies: { name: companyName || null, logo_url: companyLogo } },
       }));
-  }, [tasks, assigneeFilter, assigneeProfiles, companyName, companyLogo]);
+  }, [tasks, assigneeFilter, priorityFilter, hideDone, assigneeProfiles, companyName, companyLogo]);
 
   const renderCalendarTaskMeta = (task: (typeof calendarTasks)[number]) =>
     colorMode === "responsavel" && (task.assigned_to || task.assignee_name) ? (
@@ -569,6 +576,10 @@ export default function KanbanBoard() {
   // Tarefas de projeto: só quem pode editar arrasta (não há tarefa pessoal
   // aqui, o board é sempre de um projeto).
   const canDragCalendarTask = (_t: Task) => canEdit;
+  const undatedTasks = useMemo(
+    () => tasks.filter((t) => !t.due_date && matchesAssignee(t)),
+    [tasks, assigneeFilter, priorityFilter, hideDone],
+  );
 
   const calendarTasksByDay = useMemo(() => {
     const map = new Map<string, Task[]>();
@@ -579,7 +590,7 @@ export default function KanbanBoard() {
     });
     map.forEach((list) => list.sort(compareDayOrder));
     return map;
-  }, [tasks, assigneeFilter]);
+  }, [tasks, assigneeFilter, priorityFilter, hideDone]);
 
   // Reverte uma jogada de arrastar (usado pelo "Desfazer" do toast e por
   // erro de gravação).
@@ -684,9 +695,14 @@ export default function KanbanBoard() {
     });
     Object.values(bySlug).forEach((list) => list.sort((a, b) => a.position - b.position));
     return bySlug;
-  }, [tasks, assigneeFilter]);
+  }, [tasks, assigneeFilter, priorityFilter, hideDone]);
 
   const getColumnTasks = (slug: string) => columnTasksBySlug[slug] || [];
+  const taskById = useMemo(() => {
+    const m: Record<string, Task> = {};
+    tasks.forEach((t) => { m[t.id] = t; });
+    return m;
+  }, [tasks]);
 
   const getAssigneeDisplay = (task: Task): { name: string; avatarUrl?: string | null; initial: string } | null => {
     if (task.assigned_to) {
@@ -934,56 +950,48 @@ export default function KanbanBoard() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center border rounded-lg overflow-hidden">
-            <Button
-              variant={viewMode === "kanban" ? "default" : "ghost"}
-              size="sm"
-              className="rounded-none gap-1.5"
-              onClick={() => toggleViewMode("kanban")}
-            >
-              <LayoutGrid className="h-4 w-4" /> Card
-            </Button>
-            <Button
-              variant={viewMode === "lista" ? "default" : "ghost"}
-              size="sm"
-              className="rounded-none gap-1.5"
-              onClick={() => toggleViewMode("lista")}
-            >
-              <List className="h-4 w-4" /> Lista
-            </Button>
-            <Button
-              variant={viewMode === "calendario" ? "default" : "ghost"}
-              size="sm"
-              className="rounded-none gap-1.5"
-              onClick={() => toggleViewMode("calendario")}
-            >
-              <CalendarDays className="h-4 w-4" /> Calendário
-            </Button>
-            <Button
-              variant={viewMode === "planejamento" ? "default" : "ghost"}
-              size="sm"
-              className="rounded-none gap-1.5"
-              onClick={() => toggleViewMode("planejamento")}
-            >
-              <ClipboardList className="h-4 w-4" /> Planejamento
-            </Button>
-            <Button
-              variant={viewMode === "apresentacao" ? "default" : "ghost"}
-              size="sm"
-              className="rounded-none gap-1.5"
-              onClick={() => toggleViewMode("apresentacao")}
-            >
-              <Eye className="h-4 w-4" /> Apresentação
-            </Button>
+          <div className="flex w-full items-center gap-1 overflow-x-auto border-b">
+            {([
+              ["kanban", LayoutGrid, "Quadro"],
+              ["lista", List, "Lista"],
+              ["calendario", CalendarDays, "Calendário"],
+              ["planejamento", ClipboardList, "Planejamento"],
+              ["apresentacao", Eye, "Apresentação"],
+            ] as const).map(([mode, Icon, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => toggleViewMode(mode)}
+                className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors ${
+                  viewMode === mode
+                    ? "border-foreground font-medium text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-4 w-4" /> {label}
+              </button>
+            ))}
           </div>
           {viewMode === "lista" && (
             <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={toggleSortPrazo}>
               <ArrowUpDown className="h-3.5 w-3.5" />
-              Prazo {sortPrazo === "asc" ? "↑" : "↓"}
+              Ordenar: Prazo {sortPrazo === "asc" ? "↑" : "↓"}
             </Button>
           )}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
+                <ListFilter className="h-3.5 w-3.5" /> Filtrar
+                {activeFilterCount > 0 && (
+                  <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{activeFilterCount}</span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72 space-y-3 p-3">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Responsável</Label>
           <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
-            <SelectTrigger className="h-8 w-full sm:w-[150px] text-xs gap-1.5">
+            <SelectTrigger className="h-8 w-full text-xs gap-1.5">
               <SelectValue placeholder="Equipe" />
             </SelectTrigger>
             <SelectContent>
@@ -1013,6 +1021,38 @@ export default function KanbanBoard() {
               })}
             </SelectContent>
           </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Prioridade</Label>
+                <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                  <SelectTrigger className="h-8 w-full text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todas</SelectItem>
+                    <SelectItem value="urgente">Urgente</SelectItem>
+                    <SelectItem value="alta">Alta</SelectItem>
+                    <SelectItem value="media">Média</SelectItem>
+                    <SelectItem value="baixa">Baixa</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <Checkbox checked={hideDone} onCheckedChange={(v) => setHideDone(v === true)} />
+                Ocultar tarefas concluídas
+              </label>
+              {activeFilterCount > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 w-full text-xs"
+                  onClick={() => { setAssigneeFilter("all"); setPriorityFilter("all"); setHideDone(false); }}
+                >
+                  Limpar filtros
+                </Button>
+              )}
+            </PopoverContent>
+          </Popover>
           {/* Team Sheet */}
           <Sheet open={teamOpen} onOpenChange={setTeamOpen}>
             <SheetTrigger asChild>
@@ -1185,7 +1225,7 @@ export default function KanbanBoard() {
                         >
                           {col.label}
                         </Badge>
-                        <span className="text-xs text-muted-foreground">({colTasks.length})</span>
+                        <span className="text-xs text-muted-foreground">{colTasks.length}</span>
                         {canEdit && columns.length > 1 && (
                           <Button variant="ghost" size="icon" className="h-5 w-5 opacity-0 group-hover:opacity-100 text-destructive" onClick={() => setDeleteColumnId(col.id)}>
                             <Trash2 className="h-3 w-3" />
@@ -1213,6 +1253,18 @@ export default function KanbanBoard() {
                                   <div {...provided.dragHandleProps} className="cursor-grab shrink-0">
                                     <GripVertical className="h-4 w-4 text-muted-foreground" />
                                   </div>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => toggleTaskDone(task, e)}
+                                    title={task.status === "concluido" ? "Reabrir tarefa" : "Concluir tarefa"}
+                                    className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition-colors ${
+                                      task.status === "concluido"
+                                        ? "border-emerald-500 bg-emerald-500 text-white"
+                                        : "border-muted-foreground/40 text-transparent hover:border-emerald-500 hover:text-emerald-500"
+                                    }`}
+                                  >
+                                    <Check className="h-3 w-3" />
+                                  </button>
                                   {canEdit && (
                                     <Popover>
                                       <PopoverTrigger asChild>
@@ -1239,7 +1291,7 @@ export default function KanbanBoard() {
                                     {task.parent_task_id && (
                                       <span title="Subtarefa" className="mt-0.5"><CornerDownRight className="h-3 w-3 text-muted-foreground shrink-0" /></span>
                                     )}
-                                    <span className="line-clamp-2 leading-snug break-words">{task.title}</span>
+                                    <span className={`line-clamp-2 leading-snug break-words ${task.status === "concluido" ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
                                   </p>
                                   {task.description && (
                                     <span className="hidden md:block text-xs text-muted-foreground truncate max-w-[200px] shrink-0">
@@ -1266,9 +1318,16 @@ export default function KanbanBoard() {
                                     {PRIORITY_LABEL[task.priority] || task.priority}
                                   </Badge>
                                   {task.due_date && (
-                                    <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0" onClick={() => setSelectedTask(task.id)}>
+                                    <span
+                                      className={`flex items-center gap-1 text-xs shrink-0 ${
+                                        task.status !== "concluido" && task.due_date < format(new Date(), "yyyy-MM-dd")
+                                          ? "font-medium text-red-600"
+                                          : "text-muted-foreground"
+                                      }`}
+                                      onClick={() => setSelectedTask(task.id)}
+                                    >
                                       <Calendar className="h-3 w-3" />
-                                      {parseISO(task.due_date).toLocaleDateString("pt-BR")}
+                                      {format(parseISO(task.due_date), "d MMM", { locale: ptBR })}
                                       {task.due_time && ` ${formatDueTime(task.due_time)}`}
                                     </span>
                                   )}
@@ -1319,10 +1378,10 @@ export default function KanbanBoard() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                      className="h-8 justify-start gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground"
                       onClick={() => { setNewStatus(col.slug); setNewTaskOpen(true); }}
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-4 w-4" /> Adicionar tarefa
                     </Button>
                   )}
                 </div>
@@ -1345,6 +1404,8 @@ export default function KanbanBoard() {
           onCreate={openNewTaskForDay}
           onToggleComplete={toggleTaskDone}
           onMoveTask={onCalendarDragEnd}
+          undatedTasks={undatedTasks}
+          onOpenUndated={(id) => setSelectedTask(id)}
           canEdit={canEdit}
           canDragTask={canDragCalendarTask}
           renderTaskMeta={renderCalendarTaskMeta}
@@ -1392,11 +1453,11 @@ export default function KanbanBoard() {
                 ref={colDragProvided.innerRef}
                 {...colDragProvided.draggableProps}
                 className={cn(
-                  "group rounded-lg p-3 min-h-[200px] min-w-[85vw] w-[85vw] md:min-w-[280px] md:w-[280px] shrink-0 snap-start flex flex-col",
+                  "group rounded-lg bg-muted/50 p-2 min-h-[200px] min-w-[85vw] w-[85vw] md:min-w-[296px] md:w-[296px] shrink-0 snap-start flex flex-col",
                   colDragSnapshot.isDragging && "opacity-40",
                 )}
-                style={{ backgroundColor: `${col.color}10` }}>
-                <div className="flex items-center justify-between mb-3">
+>
+                <div className="mb-2 flex items-center justify-between rounded-md bg-muted px-2 py-1.5">
                   {editingColumnId === col.id ? (
                     <div className="flex items-center gap-1">
                       <Input
@@ -1442,7 +1503,7 @@ export default function KanbanBoard() {
                     </div>
                   )}
                   <div className="flex items-center gap-1">
-                    <Badge variant="secondary" className="text-xs">{getColumnTasks(col.slug).length}</Badge>
+                    <span className="px-1 text-sm text-muted-foreground">{getColumnTasks(col.slug).length}</span>
                     {canEdit && (
                       <Button
                         variant="ghost"
@@ -1516,10 +1577,13 @@ export default function KanbanBoard() {
                                       <GripVertical className="h-4 w-4 text-muted-foreground" />
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                      <TaskCardMini
-                                        title={task.title}
-                                        isSubtask={!!task.parent_task_id}
-                                        onTitleClick={() => setSelectedTask(task.id)}
+                                      <KanbanCardBody
+                                        task={task}
+                                        parentTitle={task.parent_task_id ? taskById[task.parent_task_id]?.title : undefined}
+                                        commentCount={commentCounts[task.id] || 0}
+                                        assignee={getAssigneeDisplay(task)}
+                                        onOpen={() => setSelectedTask(task.id)}
+                                        onToggleDone={(e) => toggleTaskDone(task, e)}
                                         titleTrailingSlot={media && !visibleMedia[task.id] && (
                                           <button
                                             type="button"
@@ -1530,45 +1594,25 @@ export default function KanbanBoard() {
                                             <Eye className="h-3.5 w-3.5" />
                                           </button>
                                         )}
-                                        badgesRow={
-                                          <>
-                                            <Badge className={`text-xs ${PRIORITY_COLORS[task.priority] || ""}`} variant="secondary">
-                                              {PRIORITY_LABEL[task.priority] || task.priority}
-                                            </Badge>
-                                            {task.due_date && (
-                                              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                                                <Calendar className="h-3 w-3" />
-                                                {parseISO(task.due_date).toLocaleDateString("pt-BR")}
-                                                {task.due_time && ` ${formatDueTime(task.due_time)}`}
-                                              </span>
-                                            )}
-                                            {commentCounts[task.id] > 0 && (
-                                              <span className="flex items-center gap-1 text-xs text-muted-foreground" title="Comentários">
-                                                <MessageSquare className="h-3 w-3" />{commentCounts[task.id]}
-                                              </span>
-                                            )}
-                                            {canEdit && (
-                                              <Popover>
-                                                <PopoverTrigger asChild>
-                                                  <button className="h-3.5 w-3.5 rounded-full shrink-0 border border-border ml-auto" style={{ backgroundColor: task.color || "transparent" }} />
-                                                </PopoverTrigger>
-                                                <PopoverContent className="w-auto p-2" align="start">
-                                                  <div className="flex gap-1.5 items-center">
-                                                    <button className="h-6 w-6 rounded-full border-2 border-dashed border-muted-foreground" onClick={() => saveTaskColor(task.id, null)} title="Sem cor" />
-                                                    {COLOR_PALETTE.map((c) => (
-                                                      <button key={c} className={`h-6 w-6 rounded-full border-2 ${task.color === c ? "border-foreground" : "border-transparent"}`} style={{ backgroundColor: c }} onClick={() => saveTaskColor(task.id, c)} />
-                                                    ))}
-                                                    <label className="h-6 w-6 rounded-full border-2 border-dashed border-muted-foreground flex items-center justify-center cursor-pointer" title="Cor personalizada">
-                                                      <Pencil className="h-3 w-3 text-muted-foreground" />
-                                                      <input type="color" className="sr-only" value={task.color || "#000000"} onChange={(e) => saveTaskColor(task.id, e.target.value)} />
-                                                    </label>
-                                                  </div>
-                                                </PopoverContent>
-                                              </Popover>
-                                            )}
-                                          </>
-                                        }
-                                        assignee={getAssigneeDisplay(task)}
+                                        colorSlot={canEdit && (
+                                          <Popover>
+                                            <PopoverTrigger asChild>
+                                              <button className="h-3.5 w-3.5 rounded-full shrink-0 border border-border" style={{ backgroundColor: task.color || "transparent" }} title="Cor da tarefa" />
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-auto p-2" align="start">
+                                              <div className="flex gap-1.5 items-center">
+                                                <button className="h-6 w-6 rounded-full border-2 border-dashed border-muted-foreground" onClick={() => saveTaskColor(task.id, null)} title="Sem cor" />
+                                                {COLOR_PALETTE.map((c) => (
+                                                  <button key={c} className={`h-6 w-6 rounded-full border-2 ${task.color === c ? "border-foreground" : "border-transparent"}`} style={{ backgroundColor: c }} onClick={() => saveTaskColor(task.id, c)} />
+                                                ))}
+                                                <label className="h-6 w-6 rounded-full border-2 border-dashed border-muted-foreground flex items-center justify-center cursor-pointer" title="Cor personalizada">
+                                                  <Pencil className="h-3 w-3 text-muted-foreground" />
+                                                  <input type="color" className="sr-only" value={task.color || "#000000"} onChange={(e) => saveTaskColor(task.id, e.target.value)} />
+                                                </label>
+                                              </div>
+                                            </PopoverContent>
+                                          </Popover>
+                                        )}
                                       />
                                       {!isAdmin && task.status === "concluido" && (
                                         <div className="flex gap-2 mt-2">
@@ -1589,30 +1633,18 @@ export default function KanbanBoard() {
                         );
                       })}
                       {provided.placeholder}
-                      {getColumnTasks(col.slug).length === 0 && canEdit && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
-                          onClick={() => { setNewStatus(col.slug); setNewTaskOpen(true); }}
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
                     </div>
                   )}
                 </Droppable>
-                {canEdit && getColumnTasks(col.slug).length > 0 && (
-                  <div className="flex justify-center mt-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
-                      onClick={() => { setNewStatus(col.slug); setNewTaskOpen(true); }}
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
+                {canEdit && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2 h-8 justify-start gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground"
+                    onClick={() => { setNewStatus(col.slug); setNewTaskOpen(true); }}
+                  >
+                    <Plus className="h-4 w-4" /> Adicionar uma tarefa
+                  </Button>
                 )}
               </div>
                 )}

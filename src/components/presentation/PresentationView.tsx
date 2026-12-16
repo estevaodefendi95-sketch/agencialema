@@ -715,7 +715,7 @@ function useFitScale(w: number, h: number, max: number) {
   return { ref, scale };
 }
 
-function InstagramPreview({ data }: { data: any }) {
+export function InstagramPreview({ data, hideHeading = false }: { data: any; hideHeading?: boolean }) {
   const items = getFeedItems(data);
   const layout: "feed_only" | "full_profile" = data?.layout || "feed_only";
   const isFull = layout === "full_profile";
@@ -724,7 +724,7 @@ function InstagramPreview({ data }: { data: any }) {
 
   return (
     <section className="animate-fade-in w-full h-full flex flex-col items-center">
-      <div className="shrink-0 text-center">
+      <div className={cn("shrink-0 text-center", hideHeading && "hidden")}>
         <h2 className="pres-display text-2xl md:text-4xl font-bold tracking-tight">
           {isFull ? "Preview do Perfil" : "Preview do Feed"}
         </h2>

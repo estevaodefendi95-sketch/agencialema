@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { format } from "date-fns";
 import { supabase } from "@/integrations/supabase/client";
-import PresentationView, { type PresentationData, type Block, type Post, type PostMediaRow } from "@/components/presentation/PresentationView";
+import PlanningPage from "@/components/presentation/PlanningPage";
+import { type PresentationData, type Block, type Post, type PostMediaRow } from "@/components/presentation/PresentationView";
 
 type Snapshot = {
   pres: PresentationData;
@@ -112,7 +113,7 @@ export default function ClientLanding() {
 
   return (
     <div>
-      <PresentationView
+      <PlanningPage
         pres={selected.snapshot.pres}
         blocks={selected.snapshot.blocks}
         posts={selected.snapshot.posts}
