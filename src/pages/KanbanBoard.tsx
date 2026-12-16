@@ -939,47 +939,27 @@ export default function KanbanBoard() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center border rounded-lg overflow-hidden">
-            <Button
-              variant={viewMode === "kanban" ? "default" : "ghost"}
-              size="sm"
-              className="rounded-none gap-1.5"
-              onClick={() => toggleViewMode("kanban")}
-            >
-              <LayoutGrid className="h-4 w-4" /> Card
-            </Button>
-            <Button
-              variant={viewMode === "lista" ? "default" : "ghost"}
-              size="sm"
-              className="rounded-none gap-1.5"
-              onClick={() => toggleViewMode("lista")}
-            >
-              <List className="h-4 w-4" /> Lista
-            </Button>
-            <Button
-              variant={viewMode === "calendario" ? "default" : "ghost"}
-              size="sm"
-              className="rounded-none gap-1.5"
-              onClick={() => toggleViewMode("calendario")}
-            >
-              <CalendarDays className="h-4 w-4" /> Calendário
-            </Button>
-            <Button
-              variant={viewMode === "planejamento" ? "default" : "ghost"}
-              size="sm"
-              className="rounded-none gap-1.5"
-              onClick={() => toggleViewMode("planejamento")}
-            >
-              <ClipboardList className="h-4 w-4" /> Planejamento
-            </Button>
-            <Button
-              variant={viewMode === "apresentacao" ? "default" : "ghost"}
-              size="sm"
-              className="rounded-none gap-1.5"
-              onClick={() => toggleViewMode("apresentacao")}
-            >
-              <Eye className="h-4 w-4" /> Apresentação
-            </Button>
+          <div className="flex w-full items-center gap-1 overflow-x-auto border-b">
+            {([
+              ["kanban", LayoutGrid, "Quadro"],
+              ["lista", List, "Lista"],
+              ["calendario", CalendarDays, "Calendário"],
+              ["planejamento", ClipboardList, "Planejamento"],
+              ["apresentacao", Eye, "Apresentação"],
+            ] as const).map(([mode, Icon, label]) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => toggleViewMode(mode)}
+                className={`-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-sm transition-colors ${
+                  viewMode === mode
+                    ? "border-foreground font-medium text-foreground"
+                    : "border-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Icon className="h-4 w-4" /> {label}
+              </button>
+            ))}
           </div>
           {viewMode === "lista" && (
             <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={toggleSortPrazo}>
