@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { addDays, differenceInCalendarDays, format, isSameDay, parseISO, startOfWeek } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,25 @@ export function ProjectTimeline({
   onOpenTask: (id: string) => void;
 }) {
   const today = new Date();
+  // task_id -> tarefas (ainda não concluídas) que precisam vir antes dela
+  const [blockers, setBlockers] = useState<Record<string, { title: string; due: string | null }[]>>({});
+  const taskKey = tasks.map((t) => t.id).join(",");
+  useEffect(() => {
+    const ids = tasks.map((t) => t.id);
+    if (ids.length === 0) return setBlockers({});
+    (async () => {
+      const { data } = await (supabase.from as any)("task_dependencies")
+        .select("task_id, tasks:depends_on_task_id(title, status, due_date)")
+        .in("task_id", ids);
+      const map: Record<string, { title: string; due: string | null }[]> = {};
+      ((data || []) as any[]).forEach((r) => {
+        if (!r.tasks || ["concluido", "aprovado"].includes(r.tasks.status)) return;
+        (map[r.task_id] ||= []).push({ title: r.tasks.title, due: r.tasks.due_date });
+      });
+      setBlockers(map);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [taskKey]);
   const [start, setStart] = useState(() => addDays(startOfWeek(today, { weekStartsOn: 1 }), -7));
   const days = useMemo(() => Array.from({ length: SPAN_DAYS }, (_, i) => addDays(start, i)), [start]);
   const todayIdx = differenceInCalendarDays(today, start);
@@ -147,6 +167,9 @@ export function ProjectTimeline({
                       className="sticky left-0 z-10 shrink-0 bg-card group-hover:bg-accent/30 px-3 py-2 text-left text-sm truncate border-r"
                       title={t.title}
                     >
+                      {blockers[t.id]?.length ? (
+                        <Lock className="mr-1 inline h-3 w-3 text-red-500" aria-label="Bloqueada" />
+                      ) : null}
                       <span className={cn(t.status === "concluido" && "line-through text-muted-foreground")}>{t.title}</span>
                     </button>
                     <div style={{ width }} className="relative h-9">
@@ -167,7 +190,7 @@ export function ProjectTimeline({
                             width: (barEnd - barStart + 1) * DAY_W - 4,
                             background: overdue ? "#ef4444" : t.status === "concluido" ? "#22c55e" : t.color || col.color,
                           }}
-                          title={`${t.title} — ${startD ? format(begin!, "d MMM", { locale: ptBR }) + " a " : ""}${format(due!, "d 'de' MMM", { locale: ptBR })}`}
+                          title={`${blockers[t.id]?.length ? "Bloqueada por: " + blockers[t.id].map((b) => b.title).join(", ") + " — " : ""}${t.title} — ${startD ? format(begin!, "d MMM", { locale: ptBR }) + " a " : ""}${format(due!, "d 'de' MMM", { locale: ptBR })}`}
                         >
                           {barEnd > barStart ? t.title : format(due!, "d")}
                         </button>
