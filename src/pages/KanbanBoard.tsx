@@ -1447,11 +1447,11 @@ export default function KanbanBoard() {
                 ref={colDragProvided.innerRef}
                 {...colDragProvided.draggableProps}
                 className={cn(
-                  "group rounded-lg p-3 min-h-[200px] min-w-[85vw] w-[85vw] md:min-w-[280px] md:w-[280px] shrink-0 snap-start flex flex-col",
+                  "group rounded-lg bg-muted/50 p-2 min-h-[200px] min-w-[85vw] w-[85vw] md:min-w-[296px] md:w-[296px] shrink-0 snap-start flex flex-col",
                   colDragSnapshot.isDragging && "opacity-40",
                 )}
-                style={{ backgroundColor: `${col.color}10` }}>
-                <div className="flex items-center justify-between mb-3">
+>
+                <div className="mb-2 flex items-center justify-between rounded-md bg-muted px-2 py-1.5">
                   {editingColumnId === col.id ? (
                     <div className="flex items-center gap-1">
                       <Input
@@ -1497,7 +1497,7 @@ export default function KanbanBoard() {
                     </div>
                   )}
                   <div className="flex items-center gap-1">
-                    <Badge variant="secondary" className="text-xs">{getColumnTasks(col.slug).length}</Badge>
+                    <span className="px-1 text-sm text-muted-foreground">{getColumnTasks(col.slug).length}</span>
                     {canEdit && (
                       <Button
                         variant="ghost"
