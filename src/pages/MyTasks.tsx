@@ -429,6 +429,9 @@ export default function MyTasks() {
     [filteredTasks],
   );
 
+  // Tarefas sem prazo: painel "Sem data (N)" do calendário (arrastar pra um dia define o prazo).
+  const undatedTasks = useMemo(() => filteredTasks.filter((t) => !t.due_date), [filteredTasks]);
+
   // Tarefa de projeto: só quem pode editar (independente de pra quem está
   // atribuída — antes restringia a "atribuída a mim", o que impedia
   // admin/editor de reorganizar a agenda de outra pessoa). Tarefa pessoal:
@@ -852,6 +855,9 @@ export default function MyTasks() {
               canEdit={canEdit}
               canDragTask={canDragCalendarTask}
               renderTaskMeta={renderCalendarTaskMeta}
+              undatedTasks={undatedTasks}
+              canDragUndated={(id) => { const t = tasks.find((x) => x.id === id); return !!t && canDragCalendarTask(t); }}
+              onOpenUndated={(id) => setSelectedTaskId(id)}
               storageKey="mytasks-cal"
               focusDate={calendarFocusDate}
               headerActions={canEdit ? <div className="hidden md:inline-flex"><NewTaskMenu direct /></div> : undefined}
