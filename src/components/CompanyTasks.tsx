@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { format, parseISO } from "date-fns";
 import { DragDropContext, Draggable, Droppable, type DropResult } from "@hello-pangea/dnd";
-import { CalendarDays, ChevronLeft, ChevronRight, LayoutGrid, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, GripVertical, LayoutGrid, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
@@ -10,7 +10,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TaskCardMini } from "@/components/TaskCardMini";
+import { KanbanCardBody } from "@/components/KanbanCardBody";
 import { TaskCalendarView } from "@/components/TaskCalendarView";
 import { NewTaskDialog } from "@/components/NewTaskDialog";
 import TaskDetail from "@/components/TaskDetail";
@@ -41,7 +41,6 @@ const BASE_COLS: Col[] = [
   { slug: "aprovado", label: "Aprovado", color: "#16a34a", position: 3 },
 ];
 const COLOR_PALETTE = ["#94a3b8", "#3B82F6", "#22c55e", "#eab308", "#ef4444", "#a855f7", "#ec4899", "#f97316"];
-const PRIORITY_DOT: Record<string, string> = { baixa: "bg-blue-500", media: "bg-yellow-500", alta: "bg-orange-500", urgente: "bg-red-500" };
 
 // Tarefas do cliente: todas as tarefas dos projetos da empresa num só lugar,
 // em Quadro ou Calendário, com filtro por projeto e criação de tarefa/projeto.
@@ -55,6 +54,9 @@ export function CompanyTasks({ companyId, companyName, canEdit }: { companyId: s
   const [selectedTask, setSelectedTask] = useState<string | null>(null);
   const [newOpen, setNewOpen] = useState(false);
   const [newDate, setNewDate] = useState<Date | undefined>();
+  const [newStatus, setNewStatus] = useState<string | undefined>();
+  const [commentCounts, setCommentCounts] = useState<Record<string, number>>({});
+  const [people, setPeople] = useState<Record<string, { name: string; avatarUrl: string | null }>>({});
   const { colorMode, setColorMode, getTaskColor } = useCalendarColorMode();
 
   const load = useCallback(async () => {
@@ -75,6 +77,23 @@ export function CompanyTasks({ companyId, companyName, canEdit }: { companyId: s
       (supabase.from as any)("project_columns").select("project_id, slug, label, color, position").in("project_id", ids),
     ]);
     setTasks((ts || []) as Task[]);
+    const taskIds = ((ts || []) as Task[]).map((t) => t.id);
+    const userIds = [...new Set(((ts || []) as Task[]).map((t) => t.assigned_to).filter(Boolean))] as string[];
+    if (taskIds.length) {
+      const { data: cm } = await supabase.from("task_comments").select("task_id").in("task_id", taskIds);
+      const counts: Record<string, number> = {};
+      ((cm || []) as any[]).forEach((c) => (counts[c.task_id] = (counts[c.task_id] || 0) + 1));
+      setCommentCounts(counts);
+    }
+    if (userIds.length) {
+      const { data: pr } = await supabase.from("profiles").select("id, full_name, nickname, avatar_url").in("id", userIds);
+      const m: Record<string, { name: string; avatarUrl: string | null }> = {};
+      ((pr || []) as any[]).forEach((p) => {
+        const full = p.nickname?.trim() || p.full_name || "";
+        m[p.id] = { name: full.split(" ")[0], avatarUrl: p.avatar_url };
+      });
+      setPeople(m);
+    }
     const map: Record<string, Col[]> = {};
     ((cols || []) as any[]).forEach((c) => (map[c.project_id] ||= []).push(c));
     setColsByProject(map);
@@ -236,7 +255,14 @@ export function CompanyTasks({ companyId, companyName, canEdit }: { companyId: s
     }
   };
 
-  const openNew = (d?: Date) => {
+  const assigneeOf = (t: Task) => {
+    if (t.assigned_to && people[t.assigned_to]?.name) return people[t.assigned_to];
+    if (t.assignee_name) return { name: t.assignee_name.split(" ")[0], avatarUrl: null };
+    return null;
+  };
+
+  const openNew = (d?: Date, status?: string) => {
+    setNewStatus(status);
     setNewDate(d);
     setNewOpen(true);
   };
@@ -278,59 +304,85 @@ export function CompanyTasks({ companyId, companyName, canEdit }: { companyId: s
 
       {view === "quadro" ? (
         <DragDropContext onDragEnd={onDragEnd}>
-          <div className="flex gap-3 overflow-x-auto pb-2">
+          <div className="flex gap-4 overflow-x-auto pb-4 px-1">
             {columns.map((col) => {
               const list = visible.filter((t) => t.status === col.slug).sort((a, b) => a.position - b.position);
               return (
-                <div key={col.slug} className="w-[270px] shrink-0 rounded-lg bg-muted/40 p-2">
-                  <div className="mb-2 flex items-center gap-2 px-1">
-                    <span className="h-3 w-3 rounded-full" style={{ background: col.color }} />
-                    <span className="text-sm font-medium">{col.label}</span>
-                    <Badge variant="secondary" className="ml-auto">{list.length}</Badge>
-                    {canEdit && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <button type="button" className="rounded p-1 hover:bg-accent" aria-label={`Opções da coluna ${col.label}`}>
-                            <MoreHorizontal className="h-4 w-4" />
-                          </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => setColDialog({ slug: col.slug, label: col.label, color: col.color })}>
-                            <Pencil className="mr-2 h-4 w-4" /> Editar coluna
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => moveColumn(col.slug, -1)}>
-                            <ChevronLeft className="mr-2 h-4 w-4" /> Mover para a esquerda
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => moveColumn(col.slug, 1)}>
-                            <ChevronRight className="mr-2 h-4 w-4" /> Mover para a direita
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive" onClick={() => deleteColumn(col.slug)}>
-                            <Trash2 className="mr-2 h-4 w-4" /> Excluir coluna
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
+                <div key={col.slug} className="group flex min-h-[200px] w-[296px] shrink-0 flex-col rounded-lg bg-muted/50 p-2">
+                  <div className="mb-2 flex items-center justify-between rounded-md bg-muted px-2 py-1.5">
+                    <div className="flex items-center gap-2">
+                      <span className="h-4 w-4 shrink-0 rounded-full border border-border" style={{ background: col.color }} />
+                      <h3 className="text-sm font-semibold">{col.label}</h3>
+                    </div>
+                    <div className="flex items-center gap-1">
+                      <span className="px-1 text-sm text-muted-foreground">{list.length}</span>
+                      {canEdit && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-5 w-5 text-muted-foreground opacity-0 transition-opacity hover:text-foreground group-hover:opacity-100"
+                          onClick={() => openNew(undefined, col.slug)}
+                          aria-label={`Nova tarefa em ${col.label}`}
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </Button>
+                      )}
+                      {canEdit && (
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <button type="button" className="rounded p-0.5 text-muted-foreground opacity-0 hover:bg-accent group-hover:opacity-100" aria-label={`Opções da coluna ${col.label}`}>
+                              <MoreHorizontal className="h-4 w-4" />
+                            </button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => setColDialog({ slug: col.slug, label: col.label, color: col.color })}>
+                              <Pencil className="mr-2 h-4 w-4" /> Editar coluna
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => moveColumn(col.slug, -1)}>
+                              <ChevronLeft className="mr-2 h-4 w-4" /> Mover para a esquerda
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => moveColumn(col.slug, 1)}>
+                              <ChevronRight className="mr-2 h-4 w-4" /> Mover para a direita
+                            </DropdownMenuItem>
+                            <DropdownMenuItem className="text-destructive" onClick={() => deleteColumn(col.slug)}>
+                              <Trash2 className="mr-2 h-4 w-4" /> Excluir coluna
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      )}
+                    </div>
                   </div>
                   <Droppable droppableId={col.slug}>
                     {(prov, snap) => (
-                      <div ref={prov.innerRef} {...prov.droppableProps} className={cn("min-h-[60px] space-y-2 rounded-md", snap.isDraggingOver && "bg-accent/40")}>
+                      <div ref={prov.innerRef} {...prov.droppableProps} className={cn("min-h-[60px] flex-1 space-y-2 rounded-md", snap.isDraggingOver && "bg-accent/40")}>
                         {list.map((t, idx) => (
                           <Draggable key={t.id} draggableId={t.id} index={idx} isDragDisabled={!canEdit}>
-                            {(p) => (
-                              <div ref={p.innerRef} {...p.draggableProps} {...p.dragHandleProps} className="rounded-md border bg-card p-2.5 shadow-sm">
-                                <TaskCardMini
-                                  title={t.title}
-                                  completed={t.status === "concluido"}
-                                  onTitleClick={() => setSelectedTask(t.id)}
-                                  badgesRow={
-                                    <>
-                                      <span className={cn("h-2 w-2 rounded-full", PRIORITY_DOT[t.priority] || "bg-muted")} />
-                                      <Badge variant="outline" className="max-w-[140px] truncate text-[10px]">{projectName.get(t.project_id)}</Badge>
-                                      {t.due_date && <span className="text-xs text-muted-foreground">{format(parseISO(t.due_date), "dd/MM")}</span>}
-                                    </>
-                                  }
-                                  assignee={t.assignee_name ? { name: t.assignee_name } : null}
-                                />
+                            {(p, ds) => (
+                              <div
+                                ref={p.innerRef}
+                                {...p.draggableProps}
+                                className={cn("overflow-hidden rounded-lg border bg-card shadow-sm transition-shadow", ds.isDragging ? "shadow-lg" : "hover:shadow-md")}
+                                style={{ ...p.draggableProps.style, borderLeft: t.color ? `4px solid ${t.color}` : undefined }}
+                              >
+                                <div className="p-3">
+                                  <div className="flex items-start gap-2">
+                                    {canEdit && (
+                                      <div {...p.dragHandleProps} className="mt-0.5 cursor-grab">
+                                        <GripVertical className="h-4 w-4 text-muted-foreground" />
+                                      </div>
+                                    )}
+                                    <div className="min-w-0 flex-1">
+                                      <KanbanCardBody
+                                        task={t}
+                                        parentTitle={projectFilter === "all" ? projectName.get(t.project_id) : undefined}
+                                        commentCount={commentCounts[t.id] || 0}
+                                        assignee={assigneeOf(t)}
+                                        onOpen={() => setSelectedTask(t.id)}
+                                        onToggleDone={(e) => toggleDone(t, e)}
+                                      />
+                                    </div>
+                                  </div>
+                                </div>
                               </div>
                             )}
                           </Draggable>
@@ -376,6 +428,8 @@ export function CompanyTasks({ companyId, companyName, canEdit }: { companyId: s
         defaultCompanyId={companyId}
         defaultProjectId={projectFilter !== "all" ? projectFilter : undefined}
         defaultDate={newDate}
+        defaultStatusSlug={newStatus}
+        statusOptions={columns.map((c) => ({ slug: c.slug, label: c.label }))}
         onCreated={() => load()}
       />
       {selectedTask && (
