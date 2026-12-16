@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
-import { Plus, GripVertical, Calendar, CalendarDays, ThumbsUp, RotateCcw, ImageIcon, Play, LayoutGrid, List, ArrowUpDown, Pencil, Check, X, Trash2, Palette, History, Undo2, Users, User, FileText, CheckSquare, Upload, Printer, MessageSquare, Eye, EyeOff, Clock, ClipboardList, CornerDownRight, FolderKanban } from "lucide-react";
+import { ListFilter, Plus, GripVertical, Calendar, CalendarDays, ThumbsUp, RotateCcw, ImageIcon, Play, LayoutGrid, List, ArrowUpDown, Pencil, Check, X, Trash2, Palette, History, Undo2, Users, User, FileText, CheckSquare, Upload, Printer, MessageSquare, Eye, EyeOff, Clock, ClipboardList, CornerDownRight, FolderKanban } from "lucide-react";
 import { useCalendarColorMode } from "@/hooks/useCalendarColorMode";
 import { TaskAssigneeChip } from "@/components/TaskAssigneeChip";
 import { getEntityColor, TEAM_COLOR_PALETTE } from "@/lib/colorPalette";
@@ -221,6 +221,8 @@ export default function KanbanBoard() {
     (localStorage.getItem(`sort-prazo-${projectId}`) as "asc" | "desc") || "asc"
   );
   const [assigneeFilter, setAssigneeFilter] = useState<string>("all");
+  const [priorityFilter, setPriorityFilter] = useState<string>("all");
+  const [hideDone, setHideDone] = useState(false);
 
   // Per-task media visibility toggle (eye icon on cards)
   const [visibleMedia, setVisibleMedia] = useState<Record<string, boolean>>(() => {
@@ -525,10 +527,14 @@ export default function KanbanBoard() {
   };
 
   const matchesAssignee = (t: Task) => {
+    if (hideDone && t.status === "concluido") return false;
+    if (priorityFilter !== "all" && t.priority !== priorityFilter) return false;
     if (assigneeFilter === "all") return true;
     if (assigneeFilter === "none") return !t.assigned_to && !t.assignee_name;
     return t.assigned_to === assigneeFilter;
   };
+  const activeFilterCount =
+    (assigneeFilter !== "all" ? 1 : 0) + (priorityFilter !== "all" ? 1 : 0) + (hideDone ? 1 : 0);
 
   const openNewTaskForDay = (day: Date) => {
     setNewTaskDate(day);
@@ -559,7 +565,7 @@ export default function KanbanBoard() {
         assignee: t.assigned_to ? assigneeProfiles[t.assigned_to] ?? null : null,
         projects: { companies: { name: companyName || null, logo_url: companyLogo } },
       }));
-  }, [tasks, assigneeFilter, assigneeProfiles, companyName, companyLogo]);
+  }, [tasks, assigneeFilter, priorityFilter, hideDone, assigneeProfiles, companyName, companyLogo]);
 
   const renderCalendarTaskMeta = (task: (typeof calendarTasks)[number]) =>
     colorMode === "responsavel" && (task.assigned_to || task.assignee_name) ? (
@@ -579,7 +585,7 @@ export default function KanbanBoard() {
     });
     map.forEach((list) => list.sort(compareDayOrder));
     return map;
-  }, [tasks, assigneeFilter]);
+  }, [tasks, assigneeFilter, priorityFilter, hideDone]);
 
   // Reverte uma jogada de arrastar (usado pelo "Desfazer" do toast e por
   // erro de gravação).
@@ -684,7 +690,7 @@ export default function KanbanBoard() {
     });
     Object.values(bySlug).forEach((list) => list.sort((a, b) => a.position - b.position));
     return bySlug;
-  }, [tasks, assigneeFilter]);
+  }, [tasks, assigneeFilter, priorityFilter, hideDone]);
 
   const getColumnTasks = (slug: string) => columnTasksBySlug[slug] || [];
   const taskById = useMemo(() => {
@@ -964,11 +970,23 @@ export default function KanbanBoard() {
           {viewMode === "lista" && (
             <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={toggleSortPrazo}>
               <ArrowUpDown className="h-3.5 w-3.5" />
-              Prazo {sortPrazo === "asc" ? "↑" : "↓"}
+              Ordenar: Prazo {sortPrazo === "asc" ? "↑" : "↓"}
             </Button>
           )}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button variant="ghost" size="sm" className="gap-1.5 text-xs">
+                <ListFilter className="h-3.5 w-3.5" /> Filtrar
+                {activeFilterCount > 0 && (
+                  <span className="rounded-full bg-primary px-1.5 text-[10px] text-primary-foreground">{activeFilterCount}</span>
+                )}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-72 space-y-3 p-3">
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Responsável</Label>
           <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
-            <SelectTrigger className="h-8 w-full sm:w-[150px] text-xs gap-1.5">
+            <SelectTrigger className="h-8 w-full text-xs gap-1.5">
               <SelectValue placeholder="Equipe" />
             </SelectTrigger>
             <SelectContent>
@@ -998,6 +1016,38 @@ export default function KanbanBoard() {
               })}
             </SelectContent>
           </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs text-muted-foreground">Prioridade</Label>
+                <Select value={priorityFilter} onValueChange={setPriorityFilter}>
+                  <SelectTrigger className="h-8 w-full text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todas</SelectItem>
+                    <SelectItem value="urgente">Urgente</SelectItem>
+                    <SelectItem value="alta">Alta</SelectItem>
+                    <SelectItem value="media">Média</SelectItem>
+                    <SelectItem value="baixa">Baixa</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <Checkbox checked={hideDone} onCheckedChange={(v) => setHideDone(v === true)} />
+                Ocultar tarefas concluídas
+              </label>
+              {activeFilterCount > 0 && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 w-full text-xs"
+                  onClick={() => { setAssigneeFilter("all"); setPriorityFilter("all"); setHideDone(false); }}
+                >
+                  Limpar filtros
+                </Button>
+              )}
+            </PopoverContent>
+          </Popover>
           {/* Team Sheet */}
           <Sheet open={teamOpen} onOpenChange={setTeamOpen}>
             <SheetTrigger asChild>
