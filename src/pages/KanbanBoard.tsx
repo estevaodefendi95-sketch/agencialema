@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -1220,7 +1221,7 @@ export default function KanbanBoard() {
                         >
                           {col.label}
                         </Badge>
-                        <span className="text-xs text-muted-foreground">({colTasks.length})</span>
+                        <span className="text-xs text-muted-foreground">{colTasks.length}</span>
                         {canEdit && columns.length > 1 && (
                           <Button variant="ghost" size="icon" className="h-5 w-5 opacity-0 group-hover:opacity-100 text-destructive" onClick={() => setDeleteColumnId(col.id)}>
                             <Trash2 className="h-3 w-3" />
@@ -1248,6 +1249,18 @@ export default function KanbanBoard() {
                                   <div {...provided.dragHandleProps} className="cursor-grab shrink-0">
                                     <GripVertical className="h-4 w-4 text-muted-foreground" />
                                   </div>
+                                  <button
+                                    type="button"
+                                    onClick={(e) => toggleTaskDone(task, e)}
+                                    title={task.status === "concluido" ? "Reabrir tarefa" : "Concluir tarefa"}
+                                    className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border transition-colors ${
+                                      task.status === "concluido"
+                                        ? "border-emerald-500 bg-emerald-500 text-white"
+                                        : "border-muted-foreground/40 text-transparent hover:border-emerald-500 hover:text-emerald-500"
+                                    }`}
+                                  >
+                                    <Check className="h-3 w-3" />
+                                  </button>
                                   {canEdit && (
                                     <Popover>
                                       <PopoverTrigger asChild>
@@ -1274,7 +1287,7 @@ export default function KanbanBoard() {
                                     {task.parent_task_id && (
                                       <span title="Subtarefa" className="mt-0.5"><CornerDownRight className="h-3 w-3 text-muted-foreground shrink-0" /></span>
                                     )}
-                                    <span className="line-clamp-2 leading-snug break-words">{task.title}</span>
+                                    <span className={`line-clamp-2 leading-snug break-words ${task.status === "concluido" ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
                                   </p>
                                   {task.description && (
                                     <span className="hidden md:block text-xs text-muted-foreground truncate max-w-[200px] shrink-0">
@@ -1301,9 +1314,16 @@ export default function KanbanBoard() {
                                     {PRIORITY_LABEL[task.priority] || task.priority}
                                   </Badge>
                                   {task.due_date && (
-                                    <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0" onClick={() => setSelectedTask(task.id)}>
+                                    <span
+                                      className={`flex items-center gap-1 text-xs shrink-0 ${
+                                        task.status !== "concluido" && task.due_date < format(new Date(), "yyyy-MM-dd")
+                                          ? "font-medium text-red-600"
+                                          : "text-muted-foreground"
+                                      }`}
+                                      onClick={() => setSelectedTask(task.id)}
+                                    >
                                       <Calendar className="h-3 w-3" />
-                                      {parseISO(task.due_date).toLocaleDateString("pt-BR")}
+                                      {format(parseISO(task.due_date), "d MMM", { locale: ptBR })}
                                       {task.due_time && ` ${formatDueTime(task.due_time)}`}
                                     </span>
                                   )}
@@ -1354,10 +1374,10 @@ export default function KanbanBoard() {
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground"
+                      className="h-8 justify-start gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground"
                       onClick={() => { setNewStatus(col.slug); setNewTaskOpen(true); }}
                     >
-                      <Plus className="h-3.5 w-3.5" />
+                      <Plus className="h-4 w-4" /> Adicionar tarefa
                     </Button>
                   )}
                 </div>
