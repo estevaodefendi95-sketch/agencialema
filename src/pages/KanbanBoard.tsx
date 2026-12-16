@@ -576,6 +576,10 @@ export default function KanbanBoard() {
   // Tarefas de projeto: só quem pode editar arrasta (não há tarefa pessoal
   // aqui, o board é sempre de um projeto).
   const canDragCalendarTask = (_t: Task) => canEdit;
+  const undatedTasks = useMemo(
+    () => tasks.filter((t) => !t.due_date && matchesAssignee(t)),
+    [tasks, assigneeFilter, priorityFilter, hideDone],
+  );
 
   const calendarTasksByDay = useMemo(() => {
     const map = new Map<string, Task[]>();
@@ -1400,6 +1404,8 @@ export default function KanbanBoard() {
           onCreate={openNewTaskForDay}
           onToggleComplete={toggleTaskDone}
           onMoveTask={onCalendarDragEnd}
+          undatedTasks={undatedTasks}
+          onOpenUndated={(id) => setSelectedTask(id)}
           canEdit={canEdit}
           canDragTask={canDragCalendarTask}
           renderTaskMeta={renderCalendarTaskMeta}
