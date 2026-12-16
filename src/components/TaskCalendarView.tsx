@@ -45,6 +45,8 @@ const DAY_LIST_DROPPABLE_ID = "day-list";
 // a lista de tarefas já filtrada e algumas funções de leitura/escrita. Os
 // slots `filters` e `headerActions` são pro que cada tela tem de próprio.
 
+export const UNDATED_DROPPABLE_ID = "undated";
+
 export type CalendarViewMode = "mes" | "semana" | "dia";
 
 export interface CalendarViewTask extends CalendarTaskLike {
@@ -108,6 +110,11 @@ export interface TaskCalendarViewProps<T extends CalendarViewTask> {
   loading?: boolean;
   /** Chamado sempre que o modo ou o cursor mudam — pra quem precisa saber o período visível (ex: legenda escopada ao período, como no Calendário). */
   onPeriodChange?: (range: { start: Date; end: Date }) => void;
+  /** Tarefas sem prazo: aparecem num painel "Sem data (N)" acima do calendário e podem ser arrastadas pra um dia (o onMoveTask recebe source.droppableId === UNDATED_DROPPABLE_ID). */
+  undatedTasks?: { id: string; title: string; priority?: string; status?: string }[];
+  /** Decide se cada tarefa sem data pode ser arrastada (padrão: canEdit). */
+  canDragUndated?: (id: string) => boolean;
+  onOpenUndated?: (id: string) => void;
   /** Leva o calendário até essa data (ex: prazo da tarefa recém-criada). Cada objeto Date novo dispara um salto — mesmo que a data seja igual à anterior, já que o usuário pode ter navegado pra longe depois. */
   focusDate?: Date | null;
 }
@@ -130,7 +137,11 @@ export function TaskCalendarView<T extends CalendarViewTask>({
   loading,
   onPeriodChange,
   focusDate,
+  undatedTasks,
+  canDragUndated,
+  onOpenUndated,
 }: TaskCalendarViewProps<T>) {
+  const [undatedOpen, setUndatedOpen] = useState(true);
   const [viewMode, setViewMode] = useState<CalendarViewMode>(() => {
     return (localStorage.getItem(storageKey) as CalendarViewMode) || "mes";
   });
@@ -537,8 +548,53 @@ export function TaskCalendarView<T extends CalendarViewTask>({
     </Popover>
   );
 
+  const undatedPanel = undatedTasks && undatedTasks.length > 0 && (
+    <Collapsible open={undatedOpen} onOpenChange={setUndatedOpen} className="rounded-lg border bg-muted/30">
+      <CollapsibleTrigger className="flex w-full items-center gap-1.5 px-3 py-2 text-sm font-medium">
+        <ChevronDown className={cn("h-4 w-4 transition-transform", !undatedOpen && "-rotate-90")} />
+        Sem data ({undatedTasks.length})
+        {dragEnabled && <span className="ml-2 text-xs font-normal text-muted-foreground">arraste para um dia</span>}
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <Droppable droppableId={UNDATED_DROPPABLE_ID} direction="horizontal" isDropDisabled>
+          {(provided) => (
+            <div ref={provided.innerRef} {...provided.droppableProps} className="flex flex-wrap gap-2 px-3 pb-3">
+              {undatedTasks.map((t, index) => (
+                <Draggable
+                  key={t.id}
+                  draggableId={t.id}
+                  index={index}
+                  isDragDisabled={!dragEnabled || !(canDragUndated ? canDragUndated(t.id) : canEdit)}
+                >
+                  {(dp, snap) => (
+                    <button
+                      type="button"
+                      ref={dp.innerRef}
+                      {...dp.draggableProps}
+                      {...dp.dragHandleProps}
+                      onClick={() => onOpenUndated?.(t.id)}
+                      className={cn(
+                        "max-w-[260px] truncate rounded-md border bg-card px-2.5 py-1 text-xs shadow-sm hover:shadow-md",
+                        snap.isDragging && "shadow-lg",
+                      )}
+                      style={dp.draggableProps.style}
+                    >
+                      {t.title}
+                    </button>
+                  )}
+                </Draggable>
+              ))}
+              {provided.placeholder}
+            </div>
+          )}
+        </Droppable>
+      </CollapsibleContent>
+    </Collapsible>
+  );
+
   const grids = (
     <>
+      {undatedPanel}
       {viewMode === "mes" && (
         <CalendarMonthGrid
           cursor={cursor}
