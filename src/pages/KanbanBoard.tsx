@@ -33,7 +33,7 @@ import { PresentationsTab } from "@/components/presentation/PresentationsTab";
 import { useAppSettings } from "@/hooks/useAppSettings";
 import { useScrollSnapIndex } from "@/hooks/useScrollSnapIndex";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
-import { TaskCardMini } from "@/components/TaskCardMini";
+import { KanbanCardBody } from "@/components/KanbanCardBody";
 import { NewTaskDialog } from "@/components/NewTaskDialog";
 import { TaskCalendarView } from "@/components/TaskCalendarView";
 import { ToastAction } from "@/components/ui/toast";
@@ -687,6 +687,11 @@ export default function KanbanBoard() {
   }, [tasks, assigneeFilter]);
 
   const getColumnTasks = (slug: string) => columnTasksBySlug[slug] || [];
+  const taskById = useMemo(() => {
+    const m: Record<string, Task> = {};
+    tasks.forEach((t) => { m[t.id] = t; });
+    return m;
+  }, [tasks]);
 
   const getAssigneeDisplay = (task: Task): { name: string; avatarUrl?: string | null; initial: string } | null => {
     if (task.assigned_to) {
@@ -1516,10 +1521,13 @@ export default function KanbanBoard() {
                                       <GripVertical className="h-4 w-4 text-muted-foreground" />
                                     </div>
                                     <div className="flex-1 min-w-0">
-                                      <TaskCardMini
-                                        title={task.title}
-                                        isSubtask={!!task.parent_task_id}
-                                        onTitleClick={() => setSelectedTask(task.id)}
+                                      <KanbanCardBody
+                                        task={task}
+                                        parentTitle={task.parent_task_id ? taskById[task.parent_task_id]?.title : undefined}
+                                        commentCount={commentCounts[task.id] || 0}
+                                        assignee={getAssigneeDisplay(task)}
+                                        onOpen={() => setSelectedTask(task.id)}
+                                        onToggleDone={(e) => toggleTaskDone(task, e)}
                                         titleTrailingSlot={media && !visibleMedia[task.id] && (
                                           <button
                                             type="button"
@@ -1530,45 +1538,25 @@ export default function KanbanBoard() {
                                             <Eye className="h-3.5 w-3.5" />
                                           </button>
                                         )}
-                                        badgesRow={
-                                          <>
-                                            <Badge className={`text-xs ${PRIORITY_COLORS[task.priority] || ""}`} variant="secondary">
-                                              {PRIORITY_LABEL[task.priority] || task.priority}
-                                            </Badge>
-                                            {task.due_date && (
-                                              <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                                                <Calendar className="h-3 w-3" />
-                                                {parseISO(task.due_date).toLocaleDateString("pt-BR")}
-                                                {task.due_time && ` ${formatDueTime(task.due_time)}`}
-                                              </span>
-                                            )}
-                                            {commentCounts[task.id] > 0 && (
-                                              <span className="flex items-center gap-1 text-xs text-muted-foreground" title="Comentários">
-                                                <MessageSquare className="h-3 w-3" />{commentCounts[task.id]}
-                                              </span>
-                                            )}
-                                            {canEdit && (
-                                              <Popover>
-                                                <PopoverTrigger asChild>
-                                                  <button className="h-3.5 w-3.5 rounded-full shrink-0 border border-border ml-auto" style={{ backgroundColor: task.color || "transparent" }} />
-                                                </PopoverTrigger>
-                                                <PopoverContent className="w-auto p-2" align="start">
-                                                  <div className="flex gap-1.5 items-center">
-                                                    <button className="h-6 w-6 rounded-full border-2 border-dashed border-muted-foreground" onClick={() => saveTaskColor(task.id, null)} title="Sem cor" />
-                                                    {COLOR_PALETTE.map((c) => (
-                                                      <button key={c} className={`h-6 w-6 rounded-full border-2 ${task.color === c ? "border-foreground" : "border-transparent"}`} style={{ backgroundColor: c }} onClick={() => saveTaskColor(task.id, c)} />
-                                                    ))}
-                                                    <label className="h-6 w-6 rounded-full border-2 border-dashed border-muted-foreground flex items-center justify-center cursor-pointer" title="Cor personalizada">
-                                                      <Pencil className="h-3 w-3 text-muted-foreground" />
-                                                      <input type="color" className="sr-only" value={task.color || "#000000"} onChange={(e) => saveTaskColor(task.id, e.target.value)} />
-                                                    </label>
-                                                  </div>
-                                                </PopoverContent>
-                                              </Popover>
-                                            )}
-                                          </>
-                                        }
-                                        assignee={getAssigneeDisplay(task)}
+                                        colorSlot={canEdit && (
+                                          <Popover>
+                                            <PopoverTrigger asChild>
+                                              <button className="h-3.5 w-3.5 rounded-full shrink-0 border border-border" style={{ backgroundColor: task.color || "transparent" }} title="Cor da tarefa" />
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-auto p-2" align="start">
+                                              <div className="flex gap-1.5 items-center">
+                                                <button className="h-6 w-6 rounded-full border-2 border-dashed border-muted-foreground" onClick={() => saveTaskColor(task.id, null)} title="Sem cor" />
+                                                {COLOR_PALETTE.map((c) => (
+                                                  <button key={c} className={`h-6 w-6 rounded-full border-2 ${task.color === c ? "border-foreground" : "border-transparent"}`} style={{ backgroundColor: c }} onClick={() => saveTaskColor(task.id, c)} />
+                                                ))}
+                                                <label className="h-6 w-6 rounded-full border-2 border-dashed border-muted-foreground flex items-center justify-center cursor-pointer" title="Cor personalizada">
+                                                  <Pencil className="h-3 w-3 text-muted-foreground" />
+                                                  <input type="color" className="sr-only" value={task.color || "#000000"} onChange={(e) => saveTaskColor(task.id, e.target.value)} />
+                                                </label>
+                                              </div>
+                                            </PopoverContent>
+                                          </Popover>
+                                        )}
                                       />
                                       {!isAdmin && task.status === "concluido" && (
                                         <div className="flex gap-2 mt-2">
@@ -1589,30 +1577,18 @@ export default function KanbanBoard() {
                         );
                       })}
                       {provided.placeholder}
-                      {getColumnTasks(col.slug).length === 0 && canEdit && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
-                          onClick={() => { setNewStatus(col.slug); setNewTaskOpen(true); }}
-                        >
-                          <Plus className="h-3.5 w-3.5" />
-                        </Button>
-                      )}
                     </div>
                   )}
                 </Droppable>
-                {canEdit && getColumnTasks(col.slug).length > 0 && (
-                  <div className="flex justify-center mt-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 w-7 p-0 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-foreground"
-                      onClick={() => { setNewStatus(col.slug); setNewTaskOpen(true); }}
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
+                {canEdit && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="mt-2 h-8 justify-start gap-1.5 px-2 text-sm text-muted-foreground hover:text-foreground"
+                    onClick={() => { setNewStatus(col.slug); setNewTaskOpen(true); }}
+                  >
+                    <Plus className="h-4 w-4" /> Adicionar uma tarefa
+                  </Button>
                 )}
               </div>
                 )}
