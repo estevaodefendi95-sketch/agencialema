@@ -48,7 +48,8 @@ export function isLegacyPostMedia(id: string): boolean {
 // da equipe (o tile mostra só a miniatura que representa o post), usada pra
 // desenhar o badge de carrossel/vídeo no canto.
 export type FeedItemType = "photo" | "carousel" | "video";
-export type FeedItem = { url: string; type: FeedItemType };
+// `slides` = fotos extras do carrossel (a capa é `url`; os slides vêm depois).
+export type FeedItem = { url: string; type: FeedItemType; slides?: string[] };
 
 // Espelha getGalleryItems: blocos antigos só tinham `images: string[]` (tudo
 // foto); normaliza pro formato novo `items: { url, type }[]` sem migração.
