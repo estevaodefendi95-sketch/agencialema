@@ -20,7 +20,9 @@ const SERVICE_ICONS = [
   "Globe", "Rocket", "Award", "Layers",
 ];
 
-type PortalBanner = { id: string; image_url: string; title: string | null; link_url: string | null; position: number; active: boolean };
+type PortalBanner = { id: string; image_url: string; image_mobile_url: string | null; title: string | null; link_url: string | null; position: number; active: boolean };
+type PortalAbout = { title: string | null; body: string | null; image_url: string | null; image_mobile_url: string | null; cta_label: string | null; cta_url: string | null; active: boolean };
+type CropTarget = "app" | "login" | "banner" | "banner-mobile" | "about" | "about-mobile";
 type PortalService = { id: string; title: string; description: string | null; icon: string | null; position: number; active: boolean };
 
 export default function AdminSettings() {
@@ -34,10 +36,12 @@ export default function AdminSettings() {
   const [settingsId, setSettingsId] = useState<string | null>(null);
 
   const [cropFile, setCropFile] = useState<File | null>(null);
-  const [cropTarget, setCropTarget] = useState<"app" | "login" | "banner">("app");
+  const [cropTarget, setCropTarget] = useState<CropTarget>("app");
 
   const [banners, setBanners] = useState<PortalBanner[]>([]);
   const [services, setServices] = useState<PortalService[]>([]);
+  const [about, setAbout] = useState<PortalAbout>({ title: "", body: "", image_url: null, image_mobile_url: null, cta_label: "", cta_url: "", active: true });
+  const [savingAbout, setSavingAbout] = useState(false);
   const [savingBanners, setSavingBanners] = useState(false);
   const [savingServices, setSavingServices] = useState(false);
 
@@ -55,6 +59,8 @@ export default function AdminSettings() {
       setBanners((bannersData || []) as PortalBanner[]);
       const { data: servicesData } = await supabase.from("portal_services").select("*").order("position");
       setServices((servicesData || []) as PortalService[]);
+      const { data: aboutData } = await supabase.from("portal_about").select("*").maybeSingle();
+      if (aboutData) setAbout(aboutData as PortalAbout);
     };
     if (isAdmin) load();
   }, [isAdmin]);
@@ -71,7 +77,7 @@ export default function AdminSettings() {
     window.dispatchEvent(new Event("app-settings-changed"));
   };
 
-  const handleFileSelect = (target: "app" | "login" | "banner") => (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (target: CropTarget) => (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       setCropTarget(target);
@@ -81,7 +87,7 @@ export default function AdminSettings() {
   };
 
   async function addBanner() {
-    if (banners.length >= 3) return;
+    if (banners.length >= 5) return;
     const { data, error } = await supabase
       .from("portal_banners")
       .insert({ image_url: "", position: banners.length })
@@ -146,6 +152,22 @@ export default function AdminSettings() {
   }
 
   const [bannerDraftId, setBannerDraftId] = useState<string | null>(null);
+
+  async function saveAbout() {
+    setSavingAbout(true);
+    const { error } = await supabase.from("portal_about").update({
+      title: about.title || null,
+      body: about.body || null,
+      image_url: about.image_url,
+      image_mobile_url: about.image_mobile_url,
+      cta_label: about.cta_label || null,
+      cta_url: about.cta_url || null,
+      active: about.active,
+      updated_at: new Date().toISOString(),
+    }).eq("id", true);
+    setSavingAbout(false);
+    toast(error ? { title: "Não foi possível salvar", description: error.message, variant: "destructive" } : { title: "Quem somos salvo" });
+  }
 
   if (!isAdmin) {
     return (
@@ -241,7 +263,7 @@ export default function AdminSettings() {
         <CardHeader>
           <CardTitle>Banners do Portal do Cliente</CardTitle>
           <CardDescription>
-            Até 3 banners em carrossel, exibidos no topo da home de todos os clientes ({"/portal"}).
+            Até 5 banners em carrossel no topo da home de todos os clientes. Envie uma imagem para computador e, se quiser, outra para celular (se faltar, o celular usa a do computador).
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -289,6 +311,28 @@ export default function AdminSettings() {
                     handleFileSelect("banner")(e);
                   }}
                 />
+                <p className="text-[10px] font-medium mt-2 mb-1">Celular</p>
+                <label
+                  htmlFor={`banner-mobile-file-${b.id}`}
+                  onClick={() => setBannerDraftId(b.id)}
+                  className="relative h-20 w-16 rounded border border-dashed flex items-center justify-center cursor-pointer text-muted-foreground hover:text-foreground overflow-hidden text-[10px] text-center px-1"
+                >
+                  {b.image_mobile_url ? <img src={b.image_mobile_url} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <span>Enviar</span>}
+                </label>
+                {b.image_mobile_url && (
+                  <button type="button" className="text-[10px] text-destructive mt-0.5" onClick={() => patchBanner(b.id, { image_mobile_url: null })}>Remover</button>
+                )}
+                <p className="text-[10px] text-muted-foreground w-36 mt-1 leading-snug">Recomendado: 800×1000px (4:5).</p>
+                <input
+                  id={`banner-mobile-file-${b.id}`}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    setBannerDraftId(b.id);
+                    handleFileSelect("banner-mobile")(e);
+                  }}
+                />
               </div>
               <div className="flex-1 space-y-2">
                 <Input
@@ -321,9 +365,60 @@ export default function AdminSettings() {
               </div>
             </div>
           ))}
-          <Button variant="outline" size="sm" className="gap-2" onClick={addBanner} disabled={banners.length >= 3}>
-            <Plus className="h-4 w-4" /> Adicionar banner {banners.length >= 3 && "(máximo 3)"}
+          <Button variant="outline" size="sm" className="gap-2" onClick={addBanner} disabled={banners.length >= 5}>
+            <Plus className="h-4 w-4" /> Adicionar banner {banners.length >= 5 && "(máximo 5)"}
           </Button>
+        </CardContent>
+      </Card>
+
+      <Card className="max-w-2xl">
+        <CardHeader>
+          <CardTitle>Quem somos / Oferta de serviços</CardTitle>
+          <CardDescription>Bloco exibido no rodapé da home do cliente: apresente a Lema e ofereça novos serviços.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center gap-2">
+            <Switch checked={about.active} onCheckedChange={(v) => setAbout((a) => ({ ...a, active: v }))} />
+            <span className="text-sm text-muted-foreground">Exibir no portal</span>
+          </div>
+          <div className="space-y-2">
+            <Label>Título</Label>
+            <Input value={about.title || ""} onChange={(e) => setAbout((a) => ({ ...a, title: e.target.value }))} placeholder="Ex.: Quem somos" />
+          </div>
+          <div className="space-y-2">
+            <Label>Texto</Label>
+            <Textarea rows={5} value={about.body || ""} onChange={(e) => setAbout((a) => ({ ...a, body: e.target.value }))} placeholder="Conte o que a Lema faz e quais novos serviços oferece" />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {([["image_url", "Banner (computador)", "about", "Recomendado: 1600×500px"], ["image_mobile_url", "Banner (celular)", "about-mobile", "Recomendado: 800×1000px"]] as const).map(([field, label, target, hint]) => (
+              <div key={field} className="space-y-2">
+                <Label>{label}</Label>
+                {about[field] ? (
+                  <div className="flex items-center gap-3">
+                    <img src={about[field] as string} alt="" className="h-20 w-32 object-cover rounded border" />
+                    <Button variant="ghost" size="sm" onClick={() => setAbout((a) => ({ ...a, [field]: null }))}><X className="h-4 w-4" /> Remover</Button>
+                  </div>
+                ) : (
+                  <label className="flex items-center gap-2 cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+                    <Upload className="h-4 w-4" /> Enviar imagem
+                    <input type="file" accept="image/*" className="hidden" onChange={handleFileSelect(target)} />
+                  </label>
+                )}
+                <p className="text-[10px] text-muted-foreground">{hint}</p>
+              </div>
+            ))}
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label>Texto do botão (opcional)</Label>
+              <Input value={about.cta_label || ""} onChange={(e) => setAbout((a) => ({ ...a, cta_label: e.target.value }))} placeholder="Ex.: Falar com a Lema" />
+            </div>
+            <div className="space-y-2">
+              <Label>Link do botão (opcional)</Label>
+              <Input value={about.cta_url || ""} onChange={(e) => setAbout((a) => ({ ...a, cta_url: e.target.value }))} placeholder="https://wa.me/..." />
+            </div>
+          </div>
+          <Button onClick={saveAbout} disabled={savingAbout}>{savingAbout ? "Salvando..." : "Salvar"}</Button>
         </CardContent>
       </Card>
 
@@ -405,11 +500,14 @@ export default function AdminSettings() {
           onCropped={(url) => {
             if (cropTarget === "login") setLoginLogoUrl(url);
             else if (cropTarget === "banner" && bannerDraftId) patchBanner(bannerDraftId, { image_url: url });
+            else if (cropTarget === "banner-mobile" && bannerDraftId) patchBanner(bannerDraftId, { image_mobile_url: url });
+            else if (cropTarget === "about") setAbout((a) => ({ ...a, image_url: url }));
+            else if (cropTarget === "about-mobile") setAbout((a) => ({ ...a, image_mobile_url: url }));
             else setLogoUrl(url);
           }}
-          circular={cropTarget !== "banner"}
-          aspect={cropTarget === "banner" ? 3 : 1}
-          uploadPath={cropTarget === "banner" ? `portal/banners/${Date.now()}.png` : `logos/${cropTarget}-logo-${Date.now()}.png`}
+          circular={cropTarget === "app" || cropTarget === "login"}
+          aspect={cropTarget === "banner" ? 3 : cropTarget === "about" ? 3.2 : cropTarget === "banner-mobile" || cropTarget === "about-mobile" ? 0.8 : 1}
+          uploadPath={cropTarget === "app" || cropTarget === "login" ? `logos/${cropTarget}-logo-${Date.now()}.png` : `portal/${cropTarget}/${Date.now()}.png`}
         />
       )}
     </div>

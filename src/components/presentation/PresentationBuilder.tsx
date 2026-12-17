@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,11 @@ import { TeamFeedbackPanel } from "./Feedback";
 const MAX_MEDIA_MB = 50;
 
 // "https://instagram.com/artflor/?hl=pt" ou "@artflor" -> "@artflor".
+// Perfil do Instagram fixo do cliente (companies.ig_profile): preenche novos
+// planejamentos e pode ser atualizado a partir do formulário do perfil.
+const CompanyIgContext = createContext<{ saved: boolean; save: (data: any) => Promise<void> } | null>(null);
+const IG_PROFILE_KEYS = ["username", "display_name", "bio", "website", "avatar_url", "posts_count", "followers_count", "following_count", "highlights"] as const;
+
 function igHandle(raw?: string | null): string | null {
   if (!raw) return null;
   const t = raw.trim();
@@ -202,6 +207,8 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
   const [pres, setPres] = useState<Presentation | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [companyIg, setCompanyIg] = useState<string | null>(null);
+  const [companyId, setCompanyId] = useState<string | null>(null);
+  const [companyProfile, setCompanyProfile] = useState<any | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [postMedia, setPostMedia] = useState<PostMediaRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -280,7 +287,9 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
     if (canEdit) {
       const { data: proj } = await supabase.from("projects").select("company_id").eq("id", projectId).maybeSingle();
       if (proj?.company_id) {
-        const { data: company } = await supabase.from("companies").select("logo_url, instagram_url").eq("id", proj.company_id).maybeSingle();
+        const { data: company } = await supabase.from("companies").select("logo_url, instagram_url, ig_profile").eq("id", proj.company_id).maybeSingle();
+        setCompanyId(proj.company_id);
+        setCompanyProfile((company as any)?.ig_profile || null);
         companyLogo = company?.logo_url || null;
         setCompanyIg(igHandle(company?.instagram_url));
       }
@@ -463,11 +472,19 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
     const ig = blocks.find((b) => b.block_type === "instagram_preview");
     if (!ig) return;
     const patch: any = {};
-    if (!ig.data?.username && companyIg) patch.username = companyIg;
-    if (!ig.data?.avatar_url && pres.client_logo_url) patch.avatar_url = pres.client_logo_url;
+    const def = companyProfile || {};
+    for (const k of IG_PROFILE_KEYS) {
+      const cur = ig.data?.[k];
+      const empty = cur == null || cur === "" || (Array.isArray(cur) && cur.length === 0);
+      const val = def[k];
+      const hasVal = val != null && val !== "" && !(Array.isArray(val) && val.length === 0);
+      if (empty && hasVal) patch[k] = val;
+    }
+    if (!(ig.data?.username || patch.username) && companyIg) patch.username = companyIg;
+    if (!(ig.data?.avatar_url || patch.avatar_url) && pres.client_logo_url) patch.avatar_url = pres.client_logo_url;
     if (Object.keys(patch).length > 0) patchBlock(ig.id, { ...ig.data, ...patch });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [blocks, companyIg, pres?.client_logo_url, canEdit]);
+  }, [blocks, companyIg, companyProfile, pres?.client_logo_url, canEdit]);
 
   async function patchBlock(id: string, data: any) {
     setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, data } : b)));
@@ -617,7 +634,21 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
     );
   }
 
+  async function saveCompanyProfile(data: any) {
+    if (!companyId) return;
+    const profile: any = {};
+    for (const k of IG_PROFILE_KEYS) if (data?.[k] != null && data[k] !== "") profile[k] = data[k];
+    const { error } = await supabase.from("companies").update({ ig_profile: profile } as any).eq("id", companyId);
+    if (error) {
+      toast({ title: "Não foi possível salvar", description: error.message, variant: "destructive" });
+      return;
+    }
+    setCompanyProfile(profile);
+    toast({ title: "Perfil salvo como padrão do cliente", description: "Novos planejamentos já começam com esses dados." });
+  }
+
   return (
+    <CompanyIgContext.Provider value={companyId ? { saved: !!companyProfile, save: saveCompanyProfile } : null}>
     <div className="space-y-4">
       {/* Toolbar */}
       <Card>
@@ -795,6 +826,7 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
         </DialogContent>
       </Dialog>
     </div>
+    </CompanyIgContext.Provider>
   );
 }
 
@@ -1888,6 +1920,8 @@ function ProfileFieldsEditor({
 }) {
   const [avatarPending, setAvatarPending] = useState<File | null>(null);
   const [highlightPending, setHighlightPending] = useState<{ id: string; file: File } | null>(null);
+  const companyIg = useContext(CompanyIgContext);
+  const [savingDefault, setSavingDefault] = useState(false);
 
   function patch(p: any) {
     onChange({ ...block.data, ...p });
@@ -1943,6 +1977,10 @@ function ProfileFieldsEditor({
         <FieldLabel>Bio</FieldLabel>
         <Textarea className={LEMA_INPUT} placeholder="Bio (use quebras de linha)" value={block.data.bio || ""} onChange={(e) => patch({ bio: e.target.value })} rows={3} disabled={disabled} />
       </div>
+      <div className="space-y-1">
+        <FieldLabel>Link da bio</FieldLabel>
+        <Input className={LEMA_INPUT} placeholder="seusite.com.br" value={block.data.website || ""} onChange={(e) => patch({ website: e.target.value })} disabled={disabled} />
+      </div>
       <div className="grid grid-cols-3 gap-2">
         <div className="space-y-1">
           <FieldLabel>Posts</FieldLabel>
@@ -1957,6 +1995,24 @@ function ProfileFieldsEditor({
           <Input className={LEMA_INPUT} placeholder="1 000" value={block.data.following_count ?? ""} onChange={(e) => patch({ following_count: e.target.value })} disabled={disabled} />
         </div>
       </div>
+
+      {!disabled && companyIg && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-white/70 border border-black/[0.06] px-3 py-2">
+          <p className="text-[11px] text-[#141414]/70 flex-1 min-w-[200px]">
+            {companyIg.saved ? "Este perfil é o padrão do cliente: novos planejamentos já começam com ele." : "Salve o perfil como padrão do cliente para reaproveitar em novos planejamentos."}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-7 text-xs"
+            disabled={savingDefault}
+            onClick={async () => { setSavingDefault(true); await companyIg.save(block.data); setSavingDefault(false); }}
+          >
+            {savingDefault ? "Salvando..." : companyIg.saved ? "Atualizar padrão do cliente" : "Salvar como padrão do cliente"}
+          </Button>
+        </div>
+      )}
 
       <div className="space-y-2">
         <div className="flex items-center justify-between">
