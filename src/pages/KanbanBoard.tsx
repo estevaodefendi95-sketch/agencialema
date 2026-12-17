@@ -14,7 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useToast } from "@/hooks/use-toast";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
-import { ListFilter, Plus, GripVertical, Calendar, CalendarDays, ThumbsUp, RotateCcw, ImageIcon, Play, LayoutGrid, List, ArrowUpDown, Pencil, Check, X, Trash2, Palette, History, Undo2, Users, User, FileText, CheckSquare, Upload, Printer, MessageSquare, Eye, EyeOff, Clock, ClipboardList, CornerDownRight, FolderKanban, BarChart3, Star } from "lucide-react";
+import ManageColumnsDialog from "@/components/ManageColumnsDialog";
+import { ListFilter, Columns3, Plus, GripVertical, Calendar, CalendarDays, ThumbsUp, RotateCcw, ImageIcon, Play, LayoutGrid, List, ArrowUpDown, Pencil, Check, X, Trash2, Palette, History, Undo2, Users, User, FileText, CheckSquare, Upload, Printer, MessageSquare, Eye, EyeOff, Clock, ClipboardList, CornerDownRight, FolderKanban, BarChart3, Star } from "lucide-react";
 import { useCalendarColorMode } from "@/hooks/useCalendarColorMode";
 import { TaskAssigneeChip } from "@/components/TaskAssigneeChip";
 import { getEntityColor, TEAM_COLOR_PALETTE } from "@/lib/colorPalette";
@@ -215,6 +216,7 @@ export default function KanbanBoard() {
   const [editingColumnId, setEditingColumnId] = useState<string | null>(null);
   const [editColumnLabel, setEditColumnLabel] = useState("");
   const [deleteColumnId, setDeleteColumnId] = useState<string | null>(null);
+  const [manageColumnsOpen, setManageColumnsOpen] = useState(false);
   const [boardDragging, setBoardDragging] = useState(false);
 
   const [viewMode, setViewMode] = useState<"kanban" | "lista" | "calendario" | "cronograma" | "painel" | "visao_geral" | "planejamento" | "apresentacao">(() => {
@@ -1005,6 +1007,11 @@ export default function KanbanBoard() {
               </button>
             ))}
           </div>
+          {canEdit && (viewMode === "kanban" || viewMode === "lista") && (
+            <Button variant="outline" size="sm" className="gap-1.5 text-xs" onClick={() => setManageColumnsOpen(true)}>
+              <Columns3 className="h-3.5 w-3.5" /> Colunas
+            </Button>
+          )}
           {viewMode === "lista" && (
             <Button variant="ghost" size="sm" className="gap-1.5 text-xs" onClick={toggleSortPrazo}>
               <ArrowUpDown className="h-3.5 w-3.5" />
@@ -1727,6 +1734,17 @@ export default function KanbanBoard() {
             )}
           </Droppable>
         </DragDropContext>
+      )}
+
+      {projectId && (
+        <ManageColumnsDialog
+          open={manageColumnsOpen}
+          onOpenChange={setManageColumnsOpen}
+          projectId={projectId}
+          columns={columns}
+          taskCounts={tasks.reduce((acc: Record<string, number>, t) => { acc[t.status] = (acc[t.status] || 0) + 1; return acc; }, {})}
+          onChanged={() => { loadColumns(); load(); }}
+        />
       )}
 
       <NewTaskDialog
