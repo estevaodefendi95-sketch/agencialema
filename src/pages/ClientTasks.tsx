@@ -233,23 +233,25 @@ export default function ClientTasks() {
                         <Check className="h-3 w-3" strokeWidth={3} />
                       </span>
                       <span className={cn("flex-1 min-w-0 truncate", done && "line-through text-muted-foreground")}>{t.title}</span>
-                      <Badge
-                        variant="secondary"
-                        className="shrink-0 text-[11px] hidden sm:inline-flex"
-                        style={{ backgroundColor: `${statusColorFor(t.project_id, t.status)}20`, color: statusColorFor(t.project_id, t.status) }}
-                      >
-                        {statusLabelFor(t.project_id, t.status)}
-                      </Badge>
-                      {(t.priority === "alta" || t.priority === "urgente") && (
-                        <Badge variant="secondary" className={cn("text-[10px] px-1.5 py-0", t.priority === "urgente" ? "bg-red-100 text-red-800" : "bg-orange-100 text-orange-800")}>
-                          {priorityLabel[t.priority]}
+                      <div className="hidden sm:flex w-[120px] shrink-0 justify-start">
+                        <Badge
+                          variant="secondary"
+                          className="max-w-full truncate text-[11px]"
+                          style={{ backgroundColor: `${statusColorFor(t.project_id, t.status)}20`, color: statusColorFor(t.project_id, t.status) }}
+                        >
+                          {statusLabelFor(t.project_id, t.status)}
                         </Badge>
-                      )}
-                      {t.due_date && (
-                        <span className={cn("text-xs shrink-0", late ? "text-red-600 font-medium" : "text-muted-foreground")}>
-                          {format(new Date(t.due_date + "T00:00:00"), "d MMM", { locale: ptBR }).replace(".", "")}
-                        </span>
-                      )}
+                      </div>
+                      <div className="w-[56px] shrink-0 flex justify-center">
+                        {(t.priority === "alta" || t.priority === "urgente") && (
+                          <Badge variant="secondary" className={cn("text-[10px] px-1.5 py-0", t.priority === "urgente" ? "bg-red-100 text-red-800" : "bg-orange-100 text-orange-800")}>
+                            {priorityLabel[t.priority]}
+                          </Badge>
+                        )}
+                      </div>
+                      <span className={cn("w-[52px] shrink-0 text-xs whitespace-nowrap", late ? "text-red-600 font-medium" : "text-muted-foreground")}>
+                        {t.due_date ? format(new Date(t.due_date + "T00:00:00"), "d MMM", { locale: ptBR }).replace(".", "") : ""}
+                      </span>
                       <AssigneeAvatar url={profile?.avatar_url} name={assigneeName} />
                     </div>
                   );

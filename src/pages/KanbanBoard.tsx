@@ -1327,57 +1327,63 @@ export default function KanbanBoard() {
                                     )}
                                     <span className={`line-clamp-2 leading-snug break-words ${task.status === "concluido" ? "text-muted-foreground line-through" : ""}`}>{task.title}</span>
                                   </p>
-                                  {task.description && (
-                                    <span className="hidden md:block text-xs text-muted-foreground truncate max-w-[200px] shrink-0">
-                                      {task.description}
-                                    </span>
-                                  )}
-                                  {taskMedia[task.id] && (
-                                    <button
-                                      type="button"
-                                      onClick={(e) => { e.stopPropagation(); toggleMediaVisible(task.id); }}
-                                      className="flex items-center gap-0.5 text-xs text-muted-foreground shrink-0 hover:text-foreground"
-                                      title={visibleMedia[task.id] ? "Ocultar mídia" : "Mostrar mídia"}
-                                    >
-                                      {visibleMedia[task.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-                                      <ImageIcon className="h-3 w-3" />{taskMedia[task.id].count}
-                                    </button>
-                                  )}
-                                  {commentCounts[task.id] > 0 && (
-                                    <span className="flex items-center gap-0.5 text-xs text-muted-foreground shrink-0" title="Comentários">
-                                      <MessageSquare className="h-3 w-3" />{commentCounts[task.id]}
-                                    </span>
-                                  )}
-                                  <Badge className={`text-[10px] shrink-0 ${PRIORITY_COLORS[task.priority] || ""}`} variant="secondary">
-                                    {PRIORITY_LABEL[task.priority] || task.priority}
-                                  </Badge>
-                                  {task.due_date && (
-                                    <span
-                                      className={`flex items-center gap-1 text-xs shrink-0 ${
-                                        task.status !== "concluido" && task.due_date < format(new Date(), "yyyy-MM-dd")
-                                          ? "font-medium text-red-600"
-                                          : "text-muted-foreground"
-                                      }`}
-                                      onClick={() => setSelectedTask(task.id)}
-                                    >
-                                      <Calendar className="h-3 w-3" />
-                                      {format(parseISO(task.due_date), "d MMM", { locale: ptBR })}
-                                      {task.due_time && ` ${formatDueTime(task.due_time)}`}
-                                    </span>
-                                  )}
-                                  {(() => {
-                                    const a = getAssigneeDisplay(task);
-                                    if (!a) return null;
-                                    return (
-                                      <span className="flex items-center gap-1 shrink-0" title={a.name}>
-                                        <Avatar className="h-5 w-5">
-                                          <AvatarImage src={a.avatarUrl || ""} />
-                                          <AvatarFallback className="text-[9px]">{a.initial}</AvatarFallback>
-                                        </Avatar>
-                                        <span className="text-xs text-muted-foreground truncate max-w-[80px]">{a.name}</span>
+                                  <span className="hidden md:block w-[200px] shrink-0 text-xs text-muted-foreground truncate" title={task.description || undefined}>
+                                    {task.description || ""}
+                                  </span>
+                                  <div className="flex w-[64px] shrink-0 items-center justify-end gap-2">
+                                    {taskMedia[task.id] && (
+                                      <button
+                                        type="button"
+                                        onClick={(e) => { e.stopPropagation(); toggleMediaVisible(task.id); }}
+                                        className="flex items-center gap-0.5 text-xs text-muted-foreground hover:text-foreground"
+                                        title={visibleMedia[task.id] ? "Ocultar mídia" : "Mostrar mídia"}
+                                      >
+                                        {visibleMedia[task.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                                        <ImageIcon className="h-3 w-3" />{taskMedia[task.id].count}
+                                      </button>
+                                    )}
+                                    {commentCounts[task.id] > 0 && (
+                                      <span className="flex items-center gap-0.5 text-xs text-muted-foreground" title="Comentários">
+                                        <MessageSquare className="h-3 w-3" />{commentCounts[task.id]}
                                       </span>
-                                    );
-                                  })()}
+                                    )}
+                                  </div>
+                                  <div className="flex w-[64px] shrink-0 justify-center">
+                                    <Badge className={`text-[10px] ${PRIORITY_COLORS[task.priority] || ""}`} variant="secondary">
+                                      {PRIORITY_LABEL[task.priority] || task.priority}
+                                    </Badge>
+                                  </div>
+                                  <div className="w-[104px] shrink-0">
+                                    {task.due_date && (
+                                      <span
+                                        className={`flex items-center gap-1 text-xs whitespace-nowrap ${
+                                          task.status !== "concluido" && task.due_date < format(new Date(), "yyyy-MM-dd")
+                                            ? "font-medium text-red-600"
+                                            : "text-muted-foreground"
+                                        }`}
+                                        onClick={() => setSelectedTask(task.id)}
+                                      >
+                                        <Calendar className="h-3 w-3 shrink-0" />
+                                        {format(parseISO(task.due_date), "d MMM", { locale: ptBR })}
+                                        {task.due_time && ` ${formatDueTime(task.due_time)}`}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="w-[110px] shrink-0">
+                                    {(() => {
+                                      const a = getAssigneeDisplay(task);
+                                      if (!a) return null;
+                                      return (
+                                        <span className="flex items-center gap-1" title={a.name}>
+                                          <Avatar className="h-5 w-5 shrink-0">
+                                            <AvatarImage src={a.avatarUrl || ""} />
+                                            <AvatarFallback className="text-[9px]">{a.initial}</AvatarFallback>
+                                          </Avatar>
+                                          <span className="text-xs text-muted-foreground truncate">{a.name}</span>
+                                        </span>
+                                      );
+                                    })()}
+                                  </div>
                                 </div>
                                 {taskMedia[task.id] && visibleMedia[task.id] && (
                                   <div className="px-3 pb-2">
