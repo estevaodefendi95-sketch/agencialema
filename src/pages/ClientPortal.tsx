@@ -55,7 +55,8 @@ export default function ClientPortal() {
     setSearchParams(next);
   };
   const [about, setAbout] = useState<About | null>(null);
-  const [cover, setCover] = useState<string[]>([]);
+  const [cover, setCover] = useState<string | null>(null);
+  const [postCount, setPostCount] = useState<number | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadingSnapshot, setLoadingSnapshot] = useState(false);
 
@@ -152,7 +153,8 @@ export default function ClientPortal() {
   // Capa da última apresentação (primeiras imagens do feed montado).
   const featuredId = versions[0]?.id ?? null;
   useEffect(() => {
-    setCover([]);
+    setCover(null);
+    setPostCount(null);
     if (!featuredId) return;
     let cancelled = false;
     (async () => {
@@ -160,8 +162,9 @@ export default function ClientPortal() {
       if (cancelled) return;
       const snap = data?.snapshot as unknown as Snapshot | undefined;
       const ig = snap?.blocks?.find((b: any) => b.block_type === "instagram_preview");
-      const urls = ig ? getFeedItems(ig.data).filter((i) => i.type !== "video").map((i) => i.url).filter(Boolean).slice(0, 3) : [];
-      setCover(urls);
+      const first = ig ? getFeedItems(ig.data).find((i) => i.type !== "video" && i.url) : null;
+      setCover(first?.url || null);
+      setPostCount(snap?.posts?.length ?? null);
     })();
     return () => { cancelled = true; };
   }, [featuredId]);
@@ -268,29 +271,34 @@ export default function ClientPortal() {
             <button
               type="button"
               onClick={() => setSelectedVersionId(featured.id)}
-              className="group w-full text-left rounded-2xl border bg-card overflow-hidden grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] hover:shadow-md transition-shadow"
+              className="group w-full text-left rounded-2xl border bg-card p-4 sm:p-5 flex items-center gap-4 sm:gap-6 hover:shadow-md hover:border-primary/30 transition"
             >
-              <div className="grid grid-cols-3 gap-0.5 bg-muted aspect-[3/1] md:aspect-auto md:min-h-[200px]">
-                {cover.length > 0 ? (
-                  cover.map((u, i) => <img key={i} src={u} alt="" className="h-full w-full object-cover" loading="lazy" />)
+              <div className="shrink-0 h-24 w-20 sm:h-32 sm:w-28 rounded-xl overflow-hidden bg-muted border flex items-center justify-center">
+                {cover ? (
+                  <img src={cover} alt="" className="h-full w-full object-cover" loading="lazy" />
+                ) : featured.client_logo_url ? (
+                  <img src={featured.client_logo_url} alt={featured.projectName} className="h-full w-full object-contain p-3" />
                 ) : (
-                  <div className="col-span-3 flex items-center justify-center p-6">
-                    {featured.client_logo_url ? (
-                      <img src={featured.client_logo_url} alt={featured.projectName} className="max-h-24 object-contain" />
-                    ) : (
-                      <PresentationIcon className="h-10 w-10 text-muted-foreground" />
-                    )}
-                  </div>
+                  <PresentationIcon className="h-8 w-8 text-muted-foreground" />
                 )}
               </div>
-              <div className="p-5 sm:p-6 flex flex-col justify-center gap-2">
-                <span className="text-xs font-medium text-primary">Mais recente · {fmt(featured.created_at)}</span>
-                <p className="text-xl font-bold leading-tight">{featured.projectName} — {featured.name}</p>
-                {featured.hero_title && <p className="text-sm text-muted-foreground line-clamp-2">{featured.hero_title}</p>}
-                <span className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
-                  Abrir e avaliar <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
-                </span>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">Mais recente</span>
+                <p className="text-lg sm:text-2xl font-bold leading-tight line-clamp-2">
+                  {featured.hero_title?.trim() || featured.name}
+                </p>
+                <p className="text-sm text-muted-foreground truncate">
+                  {featured.projectName}{featured.name && featured.name !== featured.projectName ? ` · ${featured.name}` : ""}
+                </p>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                  <span>Lançado em {fmt(featured.created_at)}</span>
+                  {postCount != null && postCount > 0 && <span>{postCount} {postCount === 1 ? "post" : "posts"}</span>}
+                </div>
               </div>
+              <span className="hidden sm:inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground group-hover:opacity-90">
+                Abrir e avaliar <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+              </span>
+              <ArrowRight className="sm:hidden h-5 w-5 shrink-0 text-primary" />
             </button>
           </section>
 
