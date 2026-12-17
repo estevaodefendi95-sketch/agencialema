@@ -2,11 +2,10 @@
 // e usa as mesmas ferramentas do conector Claude. Escritas pedem confirmação.
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { tools } from "./tools.ts";
+import { callLLM, configured, LLMError } from "./llm.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-const API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
-const MODEL = Deno.env.get("ASSISTANT_MODEL") || "claude-haiku-5-5";
 const MAX_STEPS = 6;
 const MAX_RESULT_CHARS = 12000;
 
@@ -36,20 +35,10 @@ async function runTool(name: string, input: any, ctx: any): Promise<string> {
   }
 }
 
-async function callClaude(system: string, messages: any[]) {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
-    method: "POST",
-    headers: { "x-api-key": API_KEY!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
-    body: JSON.stringify({ model: MODEL, max_tokens: 1500, system, tools: toolDefs, messages }),
-  });
-  if (!res.ok) throw new Error(`API ${res.status}`);
-  return await res.json();
-}
-
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  if (!API_KEY) return json({ error: "not_configured" }, 503);
+  if (!configured()) return json({ error: "not_configured" }, 503);
 
   const token = (req.headers.get("Authorization") || "").replace(/^Bearer /, "");
   if (!token) return json({ error: "unauthorized" }, 401);
@@ -91,7 +80,7 @@ Deno.serve(async (req) => {
 
   try {
     for (let step = 0; step < MAX_STEPS; step++) {
-      const resp = await callClaude(system, messages);
+      const resp = await callLLM(system, messages, toolDefs);
       messages = [...messages, { role: "assistant", content: resp.content }];
       const uses = (resp.content || []).filter((b: any) => b.type === "tool_use");
       if (resp.stop_reason !== "tool_use" || uses.length === 0) return json({ messages });
@@ -108,6 +97,7 @@ Deno.serve(async (req) => {
     }
     return json({ messages: [...messages, { role: "assistant", content: [{ type: "text", text: "Não consegui concluir em poucos passos. Tente reformular o pedido." }] }] });
   } catch (e) {
+    if (e instanceof LLMError && e.status === 429) return json({ error: "rate_limited" }, 429);
     return json({ error: "upstream", detail: e instanceof Error ? e.message : "erro" }, 502);
   }
 });

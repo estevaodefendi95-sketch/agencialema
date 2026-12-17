@@ -67,7 +67,9 @@ export function AssistantChat() {
         setError(
           code === "not_configured"
             ? "O assistente ainda não foi ativado (falta a chave da API no servidor)."
-            : "Não consegui falar com o assistente agora. Tente de novo.",
+            : code === "rate_limited"
+              ? "Muitas perguntas em pouco tempo (limite do plano gratuito). Aguarde um minuto e tente de novo."
+              : "Não consegui falar com o assistente agora. Tente de novo.",
         );
         return;
       }
