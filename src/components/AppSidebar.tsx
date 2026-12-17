@@ -224,21 +224,21 @@ export function AppSidebar() {
 
   return (
     <Sidebar collapsible="icon">
-      <SidebarHeader className="h-14 px-3 flex flex-row items-center border-b border-sidebar-border">
-        <div className="flex items-center gap-2">
+      <SidebarHeader className={cn("flex flex-row items-center border-b border-sidebar-border", collapsed ? "h-14 px-2 justify-center" : "h-[72px] px-4")}>
+        <div className="flex items-center gap-3 min-w-0">
           <div
             className={cn(
-              "flex items-center justify-center shrink-0 overflow-hidden rounded-md bg-muted",
-              collapsed ? "h-6 w-6" : "h-8 w-8",
+              "flex items-center justify-center shrink-0 overflow-hidden rounded-full bg-white border border-border shadow-sm",
+              collapsed ? "h-9 w-9" : "h-12 w-12",
             )}
           >
             {logo_url ? (
-              <img src={logo_url} alt="Logo" className="max-h-full max-w-full object-contain" />
+              <img src={logo_url} alt="Logo" className="h-full w-full object-cover" />
             ) : (
-              <LayoutDashboard className="h-5 w-5" />
+              <LayoutDashboard className="h-5 w-5 text-muted-foreground" />
             )}
           </div>
-          {!collapsed && <span className="font-bold text-base truncate">{app_name}</span>}
+          {!collapsed && <span className="font-bold text-lg leading-tight truncate">{app_name}</span>}
         </div>
       </SidebarHeader>
       <SidebarContent>
