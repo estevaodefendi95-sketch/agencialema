@@ -36,6 +36,7 @@ export default function ClientPortal() {
 
   const [companies, setCompanies] = useState<{ id: string; name: string }[]>([]);
   const [companyId, setCompanyId] = useState<string | null>(null);
+  const [companiesReady, setCompaniesReady] = useState(false);
 
   const [banners, setBanners] = useState<Banner[]>([]);
   const [services, setServices] = useState<ServiceItem[]>([]);
@@ -59,6 +60,7 @@ export default function ClientPortal() {
         setCompanies(list);
         setCompanyId(list[0]?.id ?? null);
       }
+      setCompaniesReady(true);
 
       const [{ data: bannersData }, { data: servicesData }] = await Promise.all([
         supabase.from("portal_banners").select("id, image_url, title, link_url").eq("active", true).order("position"),
@@ -73,7 +75,8 @@ export default function ClientPortal() {
   useEffect(() => {
     if (!companyId) {
       setVersions([]);
-      setLoadingVersions(false);
+      // Enquanto as empresas não carregam, continua "carregando" (sem piscar "nenhuma apresentação").
+      setLoadingVersions(!companiesReady);
       return;
     }
     (async () => {
@@ -131,7 +134,7 @@ export default function ClientPortal() {
       setVersions(list);
       setLoadingVersions(false);
     })();
-  }, [companyId]);
+  }, [companyId, companiesReady]);
 
   // A apresentação mais recente já abre direto no portal; o cliente pode trocar de versão.
   useEffect(() => {
