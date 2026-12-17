@@ -69,7 +69,7 @@ function toGeminiContents(messages: Msg[]) {
 }
 
 async function gemini(system: string, messages: Msg[], tools: ToolDef[]): Promise<LLMResult> {
-  const model = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
+  const model = Deno.env.get("GEMINI_MODEL") || "gemini-3.5-flash-lite";
   const decls = tools.map((t) => {
     const d: any = { name: t.name, description: t.description };
     if (t.input_schema?.properties && Object.keys(t.input_schema.properties).length) d.parameters = cleanSchema(t.input_schema);
