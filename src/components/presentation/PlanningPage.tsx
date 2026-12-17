@@ -198,7 +198,7 @@ export default function PlanningPage({
                   <span>· {upcoming.filter((p) => !latestStatus(fb.rows, p.id)).length} sem retorno</span>
                 </div>
               </div>
-              <ReviewBox rows={fb.rows} postId={null} role="cliente" sending={fb.sending} onSubmit={(pid, st, c) => fb.submit(pid, st, c, "cliente")} label="Apresentação inteira" />
+              <ReviewBox rows={fb.rows} previous={fb.previous} postId={null} role="cliente" sending={fb.sending} onSubmit={(pid, st, c) => fb.submit(pid, st, c, "cliente")} label="Apresentação inteira" />
             </div>
           </div>
         )}
@@ -475,7 +475,7 @@ export default function PlanningPage({
                 </p>
                 {review && (
                   <div className="mt-5 border-t border-black/10 pt-4">
-                    <ReviewBox rows={fb.rows} postId={open.id} role="cliente" sending={fb.sending} onSubmit={(pid, st, c) => fb.submit(pid, st, c, "cliente")} label="Aprovação deste post" />
+                    <ReviewBox rows={fb.rows} previous={fb.previous} postId={open.id} role="cliente" sending={fb.sending} onSubmit={(pid, st, c) => fb.submit(pid, st, c, "cliente")} label="Aprovação deste post" />
                   </div>
                 )}
                 <div className="mt-auto pt-6">

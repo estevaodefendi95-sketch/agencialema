@@ -39,7 +39,7 @@ export type ReviewScope = { presentationId: string; versionId: string };
 export function useFeedback(scope?: ReviewScope | null) {
   const { user } = useAuth();
   const { toast } = useToast();
-  const [rows, setRows] = useState<FeedbackRow[]>([]);
+  const [allRows, setAllRows] = useState<FeedbackRow[]>([]);
   const [sending, setSending] = useState(false);
 
   const presentationId = scope?.presentationId;
@@ -47,16 +47,15 @@ export function useFeedback(scope?: ReviewScope | null) {
 
   const reload = useCallback(async () => {
     if (!presentationId || !versionId) {
-      setRows([]);
+      setAllRows([]);
       return;
     }
     const { data } = await supabase
       .from("presentation_feedback" as any)
       .select("*")
       .eq("presentation_id", presentationId)
-      .eq("version_id", versionId)
       .order("created_at", { ascending: true });
-    setRows((data || []) as unknown as FeedbackRow[]);
+    setAllRows((data || []) as unknown as FeedbackRow[]);
   }, [presentationId, versionId]);
 
   useEffect(() => {
@@ -91,7 +90,11 @@ export function useFeedback(scope?: ReviewScope | null) {
     [presentationId, versionId, user, toast, reload],
   );
 
-  return { rows, reload, submit, sending };
+  // Rodada atual = versão aberta; as demais ficam como histórico (somente leitura).
+  const rows = useMemo(() => allRows.filter((r) => r.version_id === versionId), [allRows, versionId]);
+  const previous = useMemo(() => allRows.filter((r) => r.version_id !== versionId), [allRows, versionId]);
+
+  return { rows, previous, reload, submit, sending };
 }
 
 // Último status dado pelo cliente (post_id null = apresentação inteira).
@@ -144,7 +147,9 @@ export function ReviewBox({
   sending,
   onSubmit,
   label = "Sua avaliação",
+  previous = [],
 }: {
+  previous?: FeedbackRow[];
   rows: FeedbackRow[];
   postId: string | null;
   role: "cliente" | "equipe";
@@ -155,6 +160,7 @@ export function ReviewBox({
   const [text, setText] = useState("");
   const mine = useMemo(() => rows.filter((r) => (r.post_id ?? null) === postId), [rows, postId]);
   const current = latestStatus(rows, postId);
+  const before = useMemo(() => previous.filter((r) => (r.post_id ?? null) === postId), [previous, postId]);
 
   async function send(status: FeedbackStatus | null) {
     if ((status === "ajustes" || status === "reprovado") && !text.trim()) return;
@@ -170,6 +176,14 @@ export function ReviewBox({
         <div className="text-[11px] font-bold tracking-wide uppercase opacity-55">{label}</div>
         <StatusChip status={current} />
       </div>
+      {before.length > 0 && (
+        <details className="rounded-lg border border-black/10 bg-black/[0.02] px-3 py-2">
+          <summary className="cursor-pointer text-xs font-semibold opacity-70">Rodada anterior ({before.length})</summary>
+          <div className="mt-2">
+            <Thread rows={before} />
+          </div>
+        </details>
+      )}
       <Thread rows={mine} />
       <textarea
         value={text}
@@ -237,7 +251,7 @@ export function TeamFeedbackPanel({
   const fb = useFeedback({ presentationId, versionId: version.id });
   const [open, setOpen] = useState<string | null>(null);
 
-  const touched = posts.filter((p) => fb.rows.some((r) => r.post_id === p.id));
+  const touched = posts.filter((p) => fb.rows.some((r) => r.post_id === p.id) || fb.previous.some((r) => r.post_id === p.id));
   const overall = latestStatus(fb.rows, null);
   const approved = posts.filter((p) => latestStatus(fb.rows, p.id) === "aprovado").length;
   const changes = posts.filter((p) => ["ajustes", "reprovado"].includes(latestStatus(fb.rows, p.id) || "")).length;
@@ -264,7 +278,7 @@ export function TeamFeedbackPanel({
         {open === "__all" ? "Fechar" : "Ver conversa da apresentação inteira"}
       </button>
       {open === "__all" && (
-        <ReviewBox rows={fb.rows} postId={null} role="equipe" sending={fb.sending} onSubmit={(pid, st, c) => fb.submit(pid, st, c, "equipe")} label="Apresentação inteira" />
+        <ReviewBox rows={fb.rows} previous={fb.previous} postId={null} role="equipe" sending={fb.sending} onSubmit={(pid, st, c) => fb.submit(pid, st, c, "equipe")} label="Apresentação inteira" />
       )}
 
       {touched.length === 0 ? (
@@ -281,7 +295,7 @@ export function TeamFeedbackPanel({
               </button>
               {open === p.id && (
                 <div className="mt-2">
-                  <ReviewBox rows={fb.rows} postId={p.id} role="equipe" sending={fb.sending} onSubmit={(pid, st, c) => fb.submit(pid, st, c, "equipe")} label="Conversa do post" />
+                  <ReviewBox rows={fb.rows} previous={fb.previous} postId={p.id} role="equipe" sending={fb.sending} onSubmit={(pid, st, c) => fb.submit(pid, st, c, "equipe")} label="Conversa do post" />
                 </div>
               )}
             </li>
