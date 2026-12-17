@@ -14,6 +14,7 @@ import PresentationView, {
 import FeedTypeBadge from "./FeedTypeBadge";
 import { getFeedItems, getPostMediaItems, type FeedItem, type FeedItemType } from "./mediaUtils";
 import { DEFAULT_THEME, themeVars } from "./theme";
+import { ReviewBox, StatusChip, latestStatus, useFeedback, type ReviewScope } from "./Feedback";
 
 type Tab = "instagram" | "story" | "preview";
 
@@ -54,13 +55,17 @@ export default function PlanningPage({
   posts,
   postMedia = [],
   subtitle,
+  review,
 }: {
   pres: PresentationData;
   blocks: Block[];
   posts: Post[];
   postMedia?: PostMediaRow[];
   subtitle?: string;
+  /** Quando presente, o cliente logado pode aprovar/comentar cada post e a apresentação. */
+  review?: ReviewScope | null;
 }) {
+  const fb = useFeedback(review);
   const [tab, setTab] = useState<Tab>("instagram");
   const [open, setOpen] = useState<Post | null>(null);
   const [mediaIdx, setMediaIdx] = useState(0);
@@ -177,6 +182,26 @@ export default function PlanningPage({
             <PresentationIcon className="h-4 w-4" /> Modo apresentação
           </button>
         </div>
+
+        {review && (
+          <div className="mt-6 rounded-2xl bg-white border border-black/[0.07] p-4 sm:p-5 shadow-[0_1px_2px_rgba(20,20,20,0.04)]">
+            <div className="grid gap-5 md:grid-cols-[1fr_1.2fr] md:items-start">
+              <div>
+                <h2 className="font-extrabold text-lg tracking-tight">Sua aprovação</h2>
+                <p className="text-sm opacity-65 mt-1">
+                  Abra cada post para aprovar, pedir ajustes ou comentar. Ou avalie a apresentação inteira aqui.
+                </p>
+                <div className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
+                  <span className="opacity-60">Posts:</span>
+                  <span>{upcoming.filter((p) => latestStatus(fb.rows, p.id) === "aprovado").length} aprovados</span>
+                  <span>· {upcoming.filter((p) => latestStatus(fb.rows, p.id) === "ajustes" || latestStatus(fb.rows, p.id) === "reprovado").length} com ajustes</span>
+                  <span>· {upcoming.filter((p) => !latestStatus(fb.rows, p.id)).length} sem retorno</span>
+                </div>
+              </div>
+              <ReviewBox rows={fb.rows} postId={null} role="cliente" sending={fb.sending} onSubmit={(pid, st, c) => fb.submit(pid, st, c, "cliente")} label="Apresentação inteira" />
+            </div>
+          </div>
+        )}
 
         <div className="mt-5 inline-flex rounded-xl bg-white p-1 shadow-sm border border-black/5">
           {tabs.map((t) => (
@@ -347,6 +372,7 @@ export default function PlanningPage({
                             <Rocket className="h-3 w-3" /> Próxima
                           </span>
                         )}
+                        {review && <StatusChip status={latestStatus(fb.rows, p.id)} />}
                         {p.format_type && (
                           <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={{ background: "color-mix(in srgb, var(--pres-accent) 12%, white)", color: "var(--pres-accent)" }}>
                             {p.format_type}
@@ -447,6 +473,11 @@ export default function PlanningPage({
                 <p className="mt-1.5 text-[15px] leading-relaxed whitespace-pre-line">
                   {open.copy?.trim() || <span className="opacity-50">Sem legenda ainda.</span>}
                 </p>
+                {review && (
+                  <div className="mt-5 border-t border-black/10 pt-4">
+                    <ReviewBox rows={fb.rows} postId={open.id} role="cliente" sending={fb.sending} onSubmit={(pid, st, c) => fb.submit(pid, st, c, "cliente")} label="Aprovação deste post" />
+                  </div>
+                )}
                 <div className="mt-auto pt-6">
                   {when && (
                     <div className="border-t border-black/10 pt-4">

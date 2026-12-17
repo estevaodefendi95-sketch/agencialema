@@ -9,10 +9,15 @@ import { cn } from "@/lib/utils";
 import * as Icons from "lucide-react";
 import { Presentation as PresentationIcon, ChevronDown, Building2, ExternalLink } from "lucide-react";
 import { format } from "date-fns";
+import PlanningPage from "@/components/presentation/PlanningPage";
+import type { PresentationData, Block, Post, PostMediaRow } from "@/components/presentation/PresentationView";
 import { ptBR } from "date-fns/locale";
+
+type Snapshot = { pres: PresentationData; blocks: Block[]; posts: Post[]; postMedia: PostMediaRow[] };
 
 type VersionRow = {
   id: string;
+  presentation_id: string;
   name: string;
   created_at: string;
   slug: string;
@@ -38,6 +43,9 @@ export default function ClientPortal() {
   const [versions, setVersions] = useState<VersionRow[]>([]);
   const [loadingVersions, setLoadingVersions] = useState(true);
   const [showAllVersions, setShowAllVersions] = useState(false);
+  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
+  const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [loadingSnapshot, setLoadingSnapshot] = useState(false);
 
   // Empresas do cliente + conteúdo global (banners/serviços)
   useEffect(() => {
@@ -110,6 +118,7 @@ export default function ClientPortal() {
           if (!pres) return null;
           return {
             id: v.id,
+            presentation_id: v.presentation_id,
             name: v.name,
             created_at: v.created_at,
             slug: pres.slug,
@@ -123,6 +132,29 @@ export default function ClientPortal() {
       setLoadingVersions(false);
     })();
   }, [companyId]);
+
+  // A apresentação mais recente já abre direto no portal; o cliente pode trocar de versão.
+  useEffect(() => {
+    setSelectedVersionId(versions[0]?.id ?? null);
+  }, [versions]);
+
+  useEffect(() => {
+    if (!selectedVersionId) {
+      setSnapshot(null);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setLoadingSnapshot(true);
+      const { data } = await supabase.from("presentation_versions").select("snapshot").eq("id", selectedVersionId).maybeSingle();
+      if (cancelled) return;
+      setSnapshot((data?.snapshot as unknown as Snapshot) || null);
+      setLoadingSnapshot(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedVersionId]);
 
   function openPresentation(slug: string) {
     window.open(`${window.location.origin}/c/${slug}`, "_blank");
@@ -152,11 +184,6 @@ export default function ClientPortal() {
         </div>
       )}
 
-      <div>
-        <h1 className="text-2xl font-bold mb-1">Suas apresentações</h1>
-        <p className="text-sm text-muted-foreground">Acompanhe aqui os lançamentos liberados pela nossa equipe.</p>
-      </div>
-
       {loadingVersions ? (
         <div className="text-center py-16 text-muted-foreground">Carregando...</div>
       ) : !featured ? (
@@ -165,64 +192,43 @@ export default function ClientPortal() {
           <p>Nenhuma apresentação disponível no momento</p>
         </div>
       ) : (
-        <>
-          <Card className="max-w-md overflow-hidden">
-            <CardHeader className="pb-2">
-              <p className="text-xs text-muted-foreground">Mais recente</p>
-              <p className="font-semibold truncate">{featured.projectName} — {featured.name}</p>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="h-32 rounded border bg-muted flex items-center justify-center overflow-hidden">
-                {featured.client_logo_url ? (
-                  <img src={featured.client_logo_url} alt={featured.projectName} className="h-full w-full object-contain p-4" />
-                ) : (
-                  <PresentationIcon className="h-8 w-8 text-muted-foreground" />
-                )}
-              </div>
-              {featured.hero_title && <p className="text-sm truncate">{featured.hero_title}</p>}
-              <p className="text-xs text-muted-foreground">
-                Lançado em {format(new Date(featured.created_at), "d 'de' MMM 'de' yyyy", { locale: ptBR })}
-              </p>
-            </CardContent>
-            <CardFooter>
-              <Button className="w-full gap-2" onClick={() => openPresentation(featured.slug)}>
-                <ExternalLink className="h-4 w-4" /> Ver apresentação
-              </Button>
-            </CardFooter>
-          </Card>
-
-          {older.length > 0 && (
-            <section className="space-y-3">
-              <h2 className="text-lg font-semibold">Publicações anteriores</h2>
-              <div className="space-y-2">
-                {olderVisible.map((v) => (
-                  <button
-                    key={v.id}
-                    onClick={() => openPresentation(v.slug)}
-                    className="w-full flex items-center justify-between gap-3 text-left border rounded-lg px-4 py-3 hover:bg-accent/50 transition-colors"
-                  >
-                    <span className="font-medium truncate">{v.projectName} — {v.name}</span>
-                    <span className="text-sm text-muted-foreground shrink-0 flex items-center gap-2">
-                      {format(new Date(v.created_at), "d 'de' MMM 'de' yyyy", { locale: ptBR })}
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </span>
-                  </button>
-                ))}
-              </div>
-              {older.length > VISIBLE_ROWS && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="gap-1 text-muted-foreground"
-                  onClick={() => setShowAllVersions((s) => !s)}
-                >
-                  {showAllVersions ? "Ver menos" : `Ver mais (${older.length - VISIBLE_ROWS})`}
-                  <ChevronDown className={cn("h-4 w-4 transition-transform", showAllVersions && "rotate-180")} />
-                </Button>
-              )}
-            </section>
+        <section className="space-y-4">
+          {versions.length > 1 && (
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-muted-foreground shrink-0">Versão:</span>
+              <Select value={selectedVersionId ?? undefined} onValueChange={setSelectedVersionId}>
+                <SelectTrigger className="w-full max-w-sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {versions.map((v, i) => (
+                    <SelectItem key={v.id} value={v.id}>
+                      {v.projectName} — {v.name}{i === 0 ? " (mais recente)" : ""} · {format(new Date(v.created_at), "d MMM", { locale: ptBR })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           )}
-        </>
+          {loadingSnapshot || !snapshot ? (
+            <div className="text-center py-16 text-muted-foreground">Carregando apresentação...</div>
+          ) : (
+            <div className="-mx-4 sm:-mx-6 -mt-2 overflow-hidden rounded-xl">
+              <PlanningPage
+                key={selectedVersionId}
+                pres={snapshot.pres}
+                blocks={snapshot.blocks}
+                posts={snapshot.posts}
+                postMedia={snapshot.postMedia}
+                review={
+                  selectedVersionId
+                    ? { presentationId: versions.find((v) => v.id === selectedVersionId)!.presentation_id, versionId: selectedVersionId }
+                    : null
+                }
+              />
+            </div>
+          )}
+        </section>
       )}
 
       {services.length > 0 && (
