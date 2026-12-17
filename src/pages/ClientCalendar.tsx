@@ -227,29 +227,42 @@ export default function ClientCalendar() {
           </SelectContent>
         </Select>
 
+      </div>
+
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-w-0 items-center gap-2">
+          <Button variant="outline" size="sm" className="h-8 shrink-0 px-3 text-xs" onClick={goToday}>
+            Hoje
+          </Button>
+          <div className="flex shrink-0 items-center">
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={navPrev} aria-label="Período anterior">
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={navNext} aria-label="Próximo período">
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+          <h2 className="min-w-0 truncate text-base font-semibold sm:text-lg">
+            {periodLabel.replace(/^./, (c) => c.toUpperCase())}
+          </h2>
+        </div>
+
         <ToggleGroup
           type="single"
           value={viewMode}
-          onValueChange={(v) => changeViewMode(v as ViewMode)}
-          className="border rounded-md p-0.5 bg-muted/40"
+          onValueChange={(v) => v && changeViewMode(v as ViewMode)}
+          className="w-fit gap-0.5 rounded-lg border bg-muted/40 p-0.5"
         >
-          <ToggleGroupItem value="mes" className="h-8 px-3 text-xs data-[state=on]:bg-background">Mês</ToggleGroupItem>
-          <ToggleGroupItem value="semana" className="h-8 px-3 text-xs data-[state=on]:bg-background">Semana</ToggleGroupItem>
-          <ToggleGroupItem value="dia" className="h-8 px-3 text-xs data-[state=on]:bg-background">Dia</ToggleGroupItem>
+          {([["mes", "Mês"], ["semana", "Semana"], ["dia", "Dia"]] as const).map(([v, l]) => (
+            <ToggleGroupItem
+              key={v}
+              value={v}
+              className="h-7 rounded-md px-3 text-xs font-normal text-muted-foreground data-[state=on]:bg-background data-[state=on]:text-foreground data-[state=on]:shadow-sm"
+            >
+              {l}
+            </ToggleGroupItem>
+          ))}
         </ToggleGroup>
-
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="icon" className="h-8 w-8" onClick={navPrev}>
-            <ChevronLeft className="h-4 w-4" />
-          </Button>
-          <span className="text-sm font-medium min-w-[160px] text-center lowercase">{periodLabel}</span>
-          <Button variant="outline" size="icon" className="h-8 w-8" onClick={navNext}>
-            <ChevronRight className="h-4 w-4" />
-          </Button>
-          <Button variant="outline" size="sm" className="h-8" onClick={goToday}>
-            Hoje
-          </Button>
-        </div>
       </div>
 
       {loading ? (
