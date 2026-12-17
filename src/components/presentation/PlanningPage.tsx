@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { format, isToday, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, Presentation as PresentationIcon, ArrowLeft } from "lucide-react";
+import { CalendarDays, Rocket, ChevronLeft, ChevronRight, Clock, Presentation as PresentationIcon, ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import PresentationView, {
@@ -12,7 +12,7 @@ import PresentationView, {
   type PresentationData,
 } from "./PresentationView";
 import FeedTypeBadge from "./FeedTypeBadge";
-import { getPostMediaItems, type FeedItemType } from "./mediaUtils";
+import { getFeedItems, getPostMediaItems, type FeedItem, type FeedItemType } from "./mediaUtils";
 import { DEFAULT_THEME, themeVars } from "./theme";
 
 type Tab = "instagram" | "story" | "preview";
@@ -65,6 +65,8 @@ export default function PlanningPage({
   const [open, setOpen] = useState<Post | null>(null);
   const [mediaIdx, setMediaIdx] = useState(0);
   const [deck, setDeck] = useState(false);
+  const [slidePost, setSlidePost] = useState<FeedItem | null>(null);
+  const [slideIdx, setSlideIdx] = useState(0);
 
   const profile = useMemo(() => {
     const b = blocks.filter((x) => x.block_type === "instagram_preview").sort((a, c) => a.position - c.position)[0];
@@ -83,6 +85,21 @@ export default function PlanningPage({
     }
     return [...map.entries()].sort(([a], [b]) => (a === "sem-data" ? 1 : b === "sem-data" ? -1 : a.localeCompare(b)));
   }, [stories]);
+
+  // Feed montado pela equipe no bloco "Preview Instagram" (com fotos de carrossel).
+  // Se ainda não foi montado, cai pros posts do planejamento.
+  const assembledFeed = useMemo(() => getFeedItems(profile).filter((i) => !!i.url), [profile]);
+
+  // Sequência de publicações: por data/hora (sem data vai pro fim), mantendo a ordem do planejamento.
+  const upcoming = useMemo(() => {
+    const list = [...sorted].sort((a, b) => {
+      const da = scheduledAt(a)?.getTime() ?? Infinity;
+      const db = scheduledAt(b)?.getTime() ?? Infinity;
+      return da - db || a.position - b.position;
+    });
+    return list;
+  }, [sorted]);
+  const nextPost = upcoming.find(isScheduled) || null;
 
   const username = String(profile.username || "").replace(/^@/, "") || (pres.hero_title || "perfil").toLowerCase();
   const displayName = profile.display_name || pres.hero_title || "";
@@ -105,10 +122,12 @@ export default function PlanningPage({
     followers_count: profile.followers_count,
     following_count: profile.following_count,
     highlights: profile.highlights || [],
-    items: feed.map((p) => {
-      const m = getPostMediaItems(p, postMedia);
-      return { url: m[0]?.media_url || "", type: typeOf(p) };
-    }),
+    items: assembledFeed.length > 0
+      ? assembledFeed
+      : feed.map((p) => {
+          const m = getPostMediaItems(p, postMedia);
+          return { url: m[0]?.media_url || "", type: typeOf(p) };
+        }),
   };
 
   function openPost(p: Post) {
@@ -199,9 +218,30 @@ export default function PlanningPage({
             <div className="mt-6 border-t border-black/10 pt-6">
               <div className="flex items-baseline justify-between mb-3">
                 <h2 className="font-bold">Feed</h2>
-                <span className="text-xs opacity-60 hidden sm:block">Clique numa foto para ver a legenda e a data</span>
+                <span className="text-xs opacity-60 hidden sm:block">Clique num carrossel para ver todas as fotos</span>
               </div>
-              {feed.length === 0 ? (
+              {assembledFeed.length > 0 ? (
+                <div className="grid grid-cols-3 gap-0.5 rounded-xl overflow-hidden border border-black/5">
+                  {assembledFeed.map((it, i) => {
+                    const hasSlides = it.type === "carousel" && (it.slides?.length || 0) > 0;
+                    return (
+                      <button
+                        key={i}
+                        onClick={() => { if (hasSlides) { setSlideIdx(0); setSlidePost(it); } }}
+                        className={cn("relative aspect-square block overflow-hidden group", !hasSlides && "cursor-default")}
+                      >
+                        {it.type === "video" ? (
+                          <video src={it.url} muted playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover" />
+                        ) : (
+                          <img src={it.url} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+                        )}
+                        <FeedTypeBadge type={it.type} className="top-2 right-2" />
+                        {hasSlides && <span className="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors" />}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : feed.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-black/15 py-16 text-center text-sm opacity-60">
                   Nenhum post planejado ainda.
                 </div>
@@ -269,7 +309,88 @@ export default function PlanningPage({
             </div>
           </div>
         )}
+
+        {upcoming.length > 0 && (
+          <section className="mt-12">
+            <div className="flex items-end justify-between gap-3 mb-4">
+              <div>
+                <h2 className="text-xl sm:text-2xl font-extrabold tracking-tight">Planejamento de posts</h2>
+                <p className="text-sm opacity-60">A sequência das publicações e quando cada uma vai ao ar.</p>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {upcoming.map((p) => {
+                const m = getPostMediaItems(p, postMedia);
+                const d = scheduledAt(p);
+                const isNext = nextPost?.id === p.id;
+                const future = isScheduled(p);
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => openPost(p)}
+                    className={cn(
+                      "relative flex gap-4 rounded-2xl p-3.5 text-left transition-shadow hover:shadow-md",
+                      isNext ? "bg-white border-2 shadow-md" : "bg-white border border-black/[0.07]",
+                      !future && "opacity-80",
+                    )}
+                    style={isNext ? { borderColor: "var(--pres-accent)" } : undefined}
+                  >
+                    <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-black/5">
+                      <Cover post={p} media={postMedia} />
+                      {m.length > 1 && <FeedTypeBadge type="carousel" className="top-1.5 right-1.5" />}
+                    </div>
+                    <div className="min-w-0 flex-1 flex flex-col">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {isNext && (
+                          <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold text-white" style={{ background: "var(--pres-accent)" }}>
+                            <Rocket className="h-3 w-3" /> Próxima
+                          </span>
+                        )}
+                        {p.format_type && (
+                          <span className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold" style={{ background: "color-mix(in srgb, var(--pres-accent) 12%, white)", color: "var(--pres-accent)" }}>
+                            {p.format_type}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-1.5 font-bold leading-snug line-clamp-2">{p.title?.trim() || "Post"}</div>
+                      <div className="mt-auto pt-2 flex items-center gap-1.5 text-xs font-semibold opacity-75">
+                        <CalendarDays className="h-3.5 w-3.5" />
+                        {d ? `${format(d, "EEE, d 'de' MMM", { locale: ptBR })}${p.publish_time ? ` · ${format(d, "HH:mm")}` : ""}` : "Data a definir"}
+                        {d && !future && <span className="ml-1 opacity-60">· publicado</span>}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        )}
       </div>
+
+      <Dialog open={!!slidePost} onOpenChange={(v) => !v && setSlidePost(null)}>
+        <DialogContent className="max-w-lg p-0 overflow-hidden border-0 [&>button]:hidden bg-neutral-900">
+          <DialogTitle className="sr-only">Carrossel</DialogTitle>
+          {slidePost && (() => {
+            const urls = [slidePost.url, ...(slidePost.slides || [])];
+            return (
+              <div className="relative flex items-center justify-center">
+                <img src={urls[slideIdx]} alt="" className="max-h-[85vh] w-full object-contain" />
+                {urls.length > 1 && (
+                  <>
+                    <button onClick={() => setSlideIdx((i) => Math.max(0, i - 1))} disabled={slideIdx === 0} className="absolute left-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-white/85 grid place-items-center disabled:opacity-30" aria-label="Anterior">
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button onClick={() => setSlideIdx((i) => Math.min(urls.length - 1, i + 1))} disabled={slideIdx >= urls.length - 1} className="absolute right-2 top-1/2 -translate-y-1/2 h-9 w-9 rounded-full bg-white/85 grid place-items-center disabled:opacity-30" aria-label="Próxima">
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                    <span className="absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-black/60 text-white text-xs px-2.5 py-0.5 tabular-nums">{slideIdx + 1} / {urls.length}</span>
+                  </>
+                )}
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!open} onOpenChange={(v) => !v && setOpen(null)}>
         <DialogContent className="max-w-4xl p-0 overflow-hidden gap-0 border-0 [&>button]:hidden">

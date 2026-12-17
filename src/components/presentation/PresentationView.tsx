@@ -289,7 +289,19 @@ function buildSlides({
     });
   }
 
+  // Só o primeiro Preview Instagram e o primeiro Planejamento de Posts entram;
+  // cópias antigas repetiriam as mesmas páginas pro cliente.
+  let seenIg = false;
+  let seenPlan = false;
   for (const b of blocks) {
+    if (b.block_type === "instagram_preview") {
+      if (seenIg) continue;
+      seenIg = true;
+    }
+    if (b.block_type === "posts_plan") {
+      if (seenPlan) continue;
+      seenPlan = true;
+    }
     slides.push(...blockSlides(b, pres, posts, postMedia));
   }
 

@@ -559,7 +559,11 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
   // fica na seção "Páginas antigas".
   const igBlock = blocks.find((b) => b.block_type === "instagram_preview");
   const postsBlock = blocks.find((b) => b.block_type === "posts_plan");
-  const legacyBlocks = blocks.filter((b) => b !== igBlock && b !== postsBlock);
+  // Cópias extras de Preview Instagram / Planejamento de Posts só repetem o que
+  // já está nos níveis fixos acima, então não entram em "Páginas antigas".
+  const legacyBlocks = blocks.filter(
+    (b) => b !== igBlock && b !== postsBlock && b.block_type !== "instagram_preview" && b.block_type !== "posts_plan",
+  );
 
   function renderBlockEditor(b: Block) {
     return (
