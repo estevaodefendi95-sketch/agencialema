@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { ChatMarkdown } from "@/components/ChatMarkdown";
 import { cn } from "@/lib/utils";
 
 type Msg = { role: "user" | "assistant"; content: any };
@@ -140,8 +141,8 @@ export function AssistantChat() {
 
             {shown.map((m, i) => (
               <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>
-                <div className={cn("max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm", m.role === "user" ? "bg-primary text-primary-foreground" : "bg-muted")}>
-                  {visibleText(m)}
+                <div className={cn("rounded-lg px-3 py-2 text-sm", m.role === "user" ? "max-w-[85%] whitespace-pre-wrap bg-primary text-primary-foreground" : "w-full bg-muted")}>
+                  {m.role === "user" ? visibleText(m) : <ChatMarkdown text={visibleText(m)} />}
                 </div>
               </div>
             ))}
