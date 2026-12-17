@@ -288,7 +288,7 @@ export default function ClientPortal() {
                   {featured.hero_title?.trim() || featured.name}
                 </p>
                 <p className="text-sm text-muted-foreground truncate">
-                  {featured.projectName}{featured.name && featured.name !== featured.projectName ? ` · ${featured.name}` : ""}
+                  {featured.projectName}
                 </p>
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
                   <span>Lançado em {fmt(featured.created_at)}</span>
@@ -332,24 +332,22 @@ export default function ClientPortal() {
       )}
 
       {about && about.active && (about.title || about.body || about.image_url) && (
-        <section className="rounded-2xl border overflow-hidden bg-card">
+        <section className={cn("rounded-2xl border overflow-hidden bg-card", about.image_url && "md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]")}>
           {about.image_url && (
             <picture>
               {about.image_mobile_url && <source media="(max-width: 639px)" srcSet={about.image_mobile_url} />}
-              <img src={about.image_url} alt={about.title || ""} className="w-full object-cover max-h-[320px]" loading="lazy" />
+              <img src={about.image_url} alt={about.title || ""} className="w-full h-44 md:h-full md:min-h-[260px] object-cover" loading="lazy" />
             </picture>
           )}
-          {(about.title || about.body || about.cta_url) && (
-            <div className="p-5 sm:p-7 space-y-3">
-              {about.title && <h2 className="text-xl font-bold">{about.title}</h2>}
-              {about.body && <p className="text-sm sm:text-base text-muted-foreground whitespace-pre-line">{about.body}</p>}
-              {about.cta_url && (
-                <Button asChild className="mt-1">
-                  <a href={about.cta_url} target="_blank" rel="noreferrer">{about.cta_label || "Saiba mais"}</a>
-                </Button>
-              )}
-            </div>
-          )}
+          <div className="p-5 sm:p-8 space-y-3 self-center">
+            {about.title && <h2 className="text-xl sm:text-2xl font-bold">{about.title}</h2>}
+            {about.body && <p className="text-sm sm:text-base text-muted-foreground whitespace-pre-line">{about.body}</p>}
+            {about.cta_url && (
+              <Button asChild className="mt-1">
+                <a href={about.cta_url} target="_blank" rel="noreferrer">{about.cta_label || "Saiba mais"}</a>
+              </Button>
+            )}
+          </div>
         </section>
       )}
 
@@ -412,14 +410,14 @@ function BannerCarousel({ banners }: { banners: Banner[] }) {
           {banners.map((b) => (
             <CarouselItem key={b.id}>
               <Wrapper banner={b}>
-                <div className={cn("relative w-full rounded-xl overflow-hidden bg-muted sm:aspect-[3/1]", b.image_mobile_url ? "aspect-[4/5]" : "aspect-[16/9]")}>
+                <div className={cn("relative w-full rounded-xl overflow-hidden bg-muted sm:aspect-[4/1]", b.image_mobile_url ? "aspect-[4/5]" : "aspect-[16/9]")}>
                   <picture>
                     {b.image_mobile_url && <source media="(max-width: 639px)" srcSet={b.image_mobile_url} />}
                     <img src={b.image_url} alt={b.title || ""} className="w-full h-full object-cover" />
                   </picture>
                   {b.title && (
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-4">
-                      <p className="text-white font-semibold">{b.title}</p>
+                    <div className="absolute left-4 bottom-4 right-4 sm:left-6 sm:bottom-5">
+                      <span className="inline-block max-w-full rounded-full bg-black/50 backdrop-blur-sm px-4 py-1.5 text-sm sm:text-base font-semibold text-white">{b.title}</span>
                     </div>
                   )}
                 </div>
