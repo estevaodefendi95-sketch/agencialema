@@ -435,7 +435,7 @@ function blockSlides(b: Block, pres: PresentationData, posts: Post[], postMedia:
       ];
     }
     case "instagram_preview":
-      return [{ id: b.id, invert, fillHeight: true, node: <InstagramPreview data={b.data || {}} /> }];
+      return [{ id: b.id, invert, fillHeight: true, node: <InstagramPreview data={{ ...(b.data || {}), avatar_url: b.data?.avatar_url || pres.client_logo_url }} /> }];
     case "posts_plan":
       return postSlides(posts, postMedia);
     default:

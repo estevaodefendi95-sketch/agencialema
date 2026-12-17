@@ -117,7 +117,7 @@ export default function PlanningPage({
     username: profile.username || `@${username}`,
     display_name: displayName,
     bio: profile.bio,
-    avatar_url: profile.avatar_url,
+    avatar_url: profile.avatar_url || pres.client_logo_url,
     posts_count: profile.posts_count,
     followers_count: profile.followers_count,
     following_count: profile.following_count,
@@ -193,8 +193,8 @@ export default function PlanningPage({
         {tab === "instagram" && (
           <>
             <div className="mt-8 flex items-center gap-5">
-              {profile.avatar_url ? (
-                <img src={profile.avatar_url} alt="" className="h-20 w-20 rounded-full object-cover shrink-0" />
+              {(profile.avatar_url || pres.client_logo_url) ? (
+                <img src={profile.avatar_url || pres.client_logo_url} alt="" className="h-20 w-20 rounded-full object-cover shrink-0" />
               ) : (
                 <div
                   className="h-20 w-20 rounded-full shrink-0 grid place-items-center text-white text-xl font-bold"
