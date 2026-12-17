@@ -17,7 +17,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem } from "@/components/ui/select";
+import { FilterTrigger } from "@/components/FilterTrigger";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { CalendarDays, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -217,9 +218,7 @@ export default function ClientCalendar() {
 
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 justify-between">
         <Select value={projectFilter} onValueChange={setProjectFilter}>
-          <SelectTrigger className="w-full sm:w-[240px]">
-            <SelectValue placeholder="Projeto" />
-          </SelectTrigger>
+          <FilterTrigger label="Projeto" active={projectFilter !== "all"} />
           <SelectContent>
             <SelectItem value="all">Todos os projetos</SelectItem>
             {projects.map((p) => (

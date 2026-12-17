@@ -8,7 +8,8 @@ import { ptBR } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem } from "@/components/ui/select";
+import { FilterTrigger } from "@/components/FilterTrigger";
 import { Button } from "@/components/ui/button";
 import { type DropResult } from "@hello-pangea/dnd";
 import { CalendarDays, Building2, FolderKanban, X, MessageSquare, Filter } from "lucide-react";
@@ -555,9 +556,7 @@ export default function TaskCalendar() {
             </div>
             <div className={cn("flex-col lg:flex-row lg:flex-wrap gap-3 items-stretch lg:items-center", filtersOpen ? "flex" : "hidden md:flex")}>
         <Select value={companyFilter} onValueChange={handleCompanyChange}>
-          <SelectTrigger className="w-full lg:w-[200px]">
-            <SelectValue placeholder="Empresa" />
-          </SelectTrigger>
+          <FilterTrigger label="Empresa" active={companyFilter !== "all"} />
           <SelectContent>
             <SelectItem value="all">Todas as empresas</SelectItem>
             {companyOptions.map((c) => (
@@ -567,9 +566,7 @@ export default function TaskCalendar() {
         </Select>
 
         <Select value={projectFilter} onValueChange={handleProjectChange}>
-          <SelectTrigger className="w-full lg:w-[200px]">
-            <SelectValue placeholder="Projeto" />
-          </SelectTrigger>
+          <FilterTrigger label="Projeto" active={projectFilter !== "all"} />
           <SelectContent>
             <SelectItem value="all">Todos os projetos</SelectItem>
             {projectOptions.map((p) => (
@@ -579,9 +576,7 @@ export default function TaskCalendar() {
         </Select>
 
         <Select value={assigneeFilter} onValueChange={setAssigneeFilter}>
-          <SelectTrigger className="w-full lg:w-[200px] gap-2">
-            <SelectValue placeholder="Responsável" />
-          </SelectTrigger>
+          <FilterTrigger label="Responsável" active={assigneeFilter !== "all"} />
           <SelectContent>
             <SelectItem value="all">
               <span className="flex items-center gap-2">
@@ -622,9 +617,7 @@ export default function TaskCalendar() {
         </Select>
 
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full lg:w-[200px]">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
+          <FilterTrigger label="Status" active={statusFilter !== "all"} />
           <SelectContent>
             <SelectItem value="all">Todos os status</SelectItem>
             {statusColumns.map((c) => (
