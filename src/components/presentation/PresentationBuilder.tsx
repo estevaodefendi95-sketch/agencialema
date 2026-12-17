@@ -1587,18 +1587,13 @@ function PostEditor({
   }
 
   return (
-    <div className="relative rounded-2xl bg-white border border-black/[0.06] shadow-[0_1px_2px_rgba(20,20,20,0.04)] p-4 flex flex-col md:flex-row gap-4 md:gap-5">
-      <div className="space-y-1.5 md:w-[180px] shrink-0">
-        {items.length === 0 ? (
-          <div className="aspect-[4/5] w-full border-2 border-dashed border-black/10 rounded-xl flex items-center justify-center text-[#141414]/30">
-            <ImageIcon className="h-5 w-5" />
-          </div>
-        ) : (
-          <div className="flex flex-wrap gap-2">
+    <div className="relative rounded-2xl bg-white border border-black/[0.06] shadow-[0_1px_2px_rgba(20,20,20,0.04)] p-4 flex flex-col md:flex-row md:items-stretch gap-4 md:gap-5">
+      <div className="space-y-2 md:w-[196px] shrink-0">
+        <div className="grid grid-cols-2 gap-2">
             {items.map((item, i) => (
               <div
                 key={item.id}
-                className="group relative w-20 h-20 shrink-0 rounded-xl border border-black/[0.06] overflow-hidden"
+                className="group relative aspect-square w-full overflow-hidden rounded-xl border border-black/[0.06]"
               >
                 {item.media_type === "video" ? (
                   <video src={item.media_url} muted className="w-full h-full object-cover" />
@@ -1643,20 +1638,28 @@ function PostEditor({
                 )}
               </div>
             ))}
-          </div>
-        )}
-        {!disabled && (
-          <>
-            <label className="cursor-pointer block">
+          {!disabled && (
+            <label
+              className={cn(
+                "flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-black/10 text-[#141414]/45 transition-colors hover:border-[#1B1BC7]/40 hover:bg-[#1B1BC7]/5 hover:text-[#1B1BC7]",
+                items.length === 0 ? "col-span-2 aspect-[2/1]" : "aspect-square",
+                uploadingVideo && "pointer-events-none opacity-60",
+              )}
+              title={`Imagens: escolha manter a original ou formatar para o Instagram (a foto inteira é preservada, sem cortes). Vídeos não são ajustados, envie já no formato desejado. Até ${MAX_MEDIA_MB}MB por arquivo.`}
+            >
               <Input type="file" accept="image/*,video/*" multiple className="hidden" onChange={onPick} disabled={uploadingVideo} />
-              <Button asChild variant="ghost" size="sm" className="w-full text-xs h-7" disabled={uploadingVideo}>
-                <span>{uploadingVideo ? "Enviando vídeo..." : "Adicionar mídia"}</span>
-              </Button>
+              <Plus className="h-5 w-5" />
+              <span className="text-[11px] font-medium">{uploadingVideo ? "Enviando..." : "Adicionar mídia"}</span>
             </label>
-            <p className="text-[9px] text-muted-foreground leading-snug">
-              Escolha manter a imagem original ou formatar para o Instagram (a foto inteira é preservada, sem cortes). Vídeos não são ajustados automaticamente, envie já no formato desejado. Recomendado até {MAX_MEDIA_MB}MB por arquivo.
-            </p>
-          </>
+          )}
+          {disabled && items.length === 0 && (
+            <div className="col-span-2 flex aspect-[2/1] items-center justify-center rounded-xl border-2 border-dashed border-black/10 text-[#141414]/30">
+              <ImageIcon className="h-5 w-5" />
+            </div>
+          )}
+        </div>
+        {!disabled && (
+          <p className="text-[10px] leading-snug text-muted-foreground">Imagem inteira preservada · vídeos até {MAX_MEDIA_MB}MB</p>
         )}
         {croppingFile && (
           <ImageCropper
@@ -1672,7 +1675,7 @@ function PostEditor({
           />
         )}
       </div>
-      <div className="flex-1 min-w-0 space-y-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-3">
         <div className={cn("flex flex-wrap items-center gap-2", !disabled && "pr-9")}>
           <input
             placeholder="Formato"
@@ -1719,7 +1722,7 @@ function PostEditor({
             />
           </label>
         </div>
-        <div className="rounded-xl bg-[#F6F4EF] px-3.5 pt-2.5 pb-2 focus-within:ring-2 focus-within:ring-[#1B1BC7]/20">
+        <div className="flex min-h-[110px] flex-1 flex-col rounded-xl bg-[#F6F4EF] px-3.5 pt-2.5 pb-2 focus-within:ring-2 focus-within:ring-[#1B1BC7]/20">
           <FieldLabel>Legenda</FieldLabel>
           <textarea
             placeholder="Copy / texto do post"
@@ -1727,7 +1730,7 @@ function PostEditor({
             onChange={(e) => onPatch({ copy: e.target.value })}
             rows={3}
             disabled={disabled}
-            className="mt-1 w-full resize-y bg-transparent text-sm leading-relaxed text-[#141414] placeholder:text-[#141414]/35 outline-none disabled:opacity-70"
+            className="mt-1 w-full flex-1 resize-none bg-transparent text-sm leading-relaxed text-[#141414] placeholder:text-[#141414]/35 outline-none disabled:opacity-70"
           />
         </div>
       </div>

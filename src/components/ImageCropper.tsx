@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback } from "react";
+import { Minus, Plus } from "lucide-react";
 import ReactCrop, { type Crop, centerCrop, makeAspectCrop } from "react-image-crop";
 import "react-image-crop/dist/ReactCrop.css";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -122,6 +123,8 @@ export default function ImageCropper({
   const [uploading, setUploading] = useState(false);
   const [applyToAll, setApplyToAll] = useState(false);
   const imgRef = useRef<HTMLImageElement>(null);
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [baseW, setBaseW] = useState<number | null>(null);
   const [imgSrc] = useState(() => URL.createObjectURL(file));
   const [instaMode, setInstaMode] = useState<string>("1:1");
 
@@ -139,6 +142,10 @@ export default function ImageCropper({
   const onImageLoad = useCallback(
     (e: React.SyntheticEvent<HTMLImageElement>) => {
       const { naturalWidth, naturalHeight } = e.currentTarget;
+      // Ajusta a imagem inteira dentro da área de prévia (sem cortar) em 100% de zoom.
+      const availW = Math.max(240, (areaRef.current?.clientWidth ?? 560) - 24);
+      const availH = Math.max(200, window.innerHeight * 0.5 - 24);
+      setBaseW(Math.min(availW, availH * (naturalWidth / naturalHeight)));
       setCrop(centerAspectCrop(naturalWidth, naturalHeight, effectiveAspect));
     },
     [effectiveAspect]
@@ -363,30 +370,44 @@ export default function ImageCropper({
           </div>
         )}
 
-        <div className="flex items-center gap-3">
-          <span className="text-xs text-muted-foreground shrink-0">Zoom</span>
+        <div className="flex items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2">
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => setZoom((z) => Math.max(100, z - 25))} aria-label="Diminuir zoom">
+            <Minus className="h-4 w-4" />
+          </Button>
           <Slider min={100} max={300} step={5} value={[zoom]} onValueChange={([v]) => setZoom(v)} className="flex-1" />
-          <Button variant="ghost" size="sm" className="h-7 px-2 text-xs shrink-0" onClick={recenter}>
-            Recentralizar
+          <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => setZoom((z) => Math.min(300, z + 25))} aria-label="Aumentar zoom">
+            <Plus className="h-4 w-4" />
+          </Button>
+          <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{zoom}%</span>
+          <Button variant="outline" size="sm" className="h-7 shrink-0 px-2 text-xs" onClick={recenter}>
+            Redefinir
           </Button>
         </div>
 
-        <div className="flex justify-center bg-muted/30 rounded p-2 max-h-[60vh] overflow-auto">
-          <ReactCrop
-            crop={crop}
-            onChange={(c) => setCrop(c)}
-            aspect={effectiveAspect}
-            circularCrop={circular}
-          >
-            <img
-              ref={imgRef}
-              src={imgSrc}
-              onLoad={onImageLoad}
-              alt="Crop"
-              style={{ width: `${(480 * zoom) / 100}px`, height: "auto", maxWidth: "none" }}
-            />
-          </ReactCrop>
+        <div
+          ref={areaRef}
+          className="flex h-[50vh] overflow-auto rounded-lg border bg-[repeating-conic-gradient(hsl(var(--muted))_0%_25%,transparent_0%_50%)] bg-[length:16px_16px] p-3"
+        >
+          <div className="m-auto">
+            <ReactCrop
+              crop={crop}
+              onChange={(c) => setCrop(c)}
+              aspect={effectiveAspect}
+              circularCrop={circular}
+            >
+              <img
+                ref={imgRef}
+                src={imgSrc}
+                onLoad={onImageLoad}
+                alt="Crop"
+                style={{ width: `${((baseW ?? 480) * zoom) / 100}px`, height: "auto", maxWidth: "none" }}
+              />
+            </ReactCrop>
+          </div>
         </div>
+        <p className="text-xs text-muted-foreground">
+          Arraste os cantos para ajustar{circular ? " o recorte circular" : " a área"}; use o zoom para aproximar e role para mover a imagem.
+        </p>
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>Cancelar</Button>
           <Button onClick={handleCrop} disabled={uploading}>
