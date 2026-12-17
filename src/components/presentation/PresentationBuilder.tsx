@@ -366,12 +366,21 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
   }
 
   async function loadVersions(presentationId: string) {
+    // Sem embed de profiles: não há FK created_by -> profiles, e o PostgREST
+    // devolvia vazio (a lista de lançamentos e o retorno do cliente sumiam).
     const { data } = await supabase
       .from("presentation_versions")
-      .select("id, name, created_at, created_by, profiles:created_by(full_name, nickname)")
+      .select("id, name, created_at, created_by")
       .eq("presentation_id", presentationId)
       .order("created_at", { ascending: false });
-    setVersions((data || []) as any);
+    const rows = (data || []) as any[];
+    const ids = Array.from(new Set(rows.map((r) => r.created_by).filter(Boolean)));
+    const names = new Map<string, any>();
+    if (ids.length > 0) {
+      const { data: profs } = await supabase.from("profiles").select("id, full_name, nickname").in("id", ids);
+      (profs || []).forEach((pr: any) => names.set(pr.id, pr));
+    }
+    setVersions(rows.map((r) => ({ ...r, profiles: r.created_by ? names.get(r.created_by) || null : null })) as any);
   }
 
   async function launchVersion() {
