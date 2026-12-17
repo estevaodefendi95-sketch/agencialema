@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { format, isToday, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Grid3x3, CalendarDays, Rocket, ChevronLeft, ChevronRight, Clock, Presentation as PresentationIcon, ArrowLeft, CheckCircle2 } from "lucide-react";
+import { Grid3x3, CalendarDays, Rocket, ChevronLeft, ChevronRight, Clock, Presentation as PresentationIcon, ArrowLeft, CheckCircle2, MessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import PresentationView, {
@@ -106,10 +106,11 @@ export default function PlanningPage({
   }, [sorted]);
   const nextPost = upcoming.find(isScheduled) || null;
 
-  // Planejamento aprovado: o cliente aprovou a apresentação inteira ou todos os posts.
-  const overallApproved = latestStatus(fb.rows, null) === "aprovado";
+  // Status do planejamento = retorno mais recente da apresentação inteira; sem ele, vale "aprovado" se todos os posts estão aprovados.
+  const overallStatus = latestStatus(fb.rows, null);
   const allPostsApproved = upcoming.length > 0 && upcoming.every((p) => latestStatus(fb.rows, p.id) === "aprovado");
-  const planningApproved = overallApproved || allPostsApproved;
+  const planningStatus = overallStatus ?? (allPostsApproved ? "aprovado" : null);
+  const planningApproved = planningStatus === "aprovado";
   const approvedAt = useMemo(() => {
     if (!planningApproved) return "";
     const rows = fb.rows.filter((r) => r.author_role === "cliente" && r.status === "aprovado");
@@ -196,6 +197,15 @@ export default function PlanningPage({
 
         {review && (
           <div className="mt-6 rounded-2xl bg-white border border-black/[0.07] p-4 sm:p-5 shadow-[0_1px_2px_rgba(20,20,20,0.04)]">
+            {planningStatus && planningStatus !== "aprovado" && (
+              <div className={cn("mb-4 flex items-center gap-3 rounded-xl border px-4 py-3", planningStatus === "reprovado" ? "border-red-200 bg-red-50 text-red-900" : "border-amber-200 bg-amber-50 text-amber-900")}>
+                <MessageSquare className="h-6 w-6 shrink-0" />
+                <div>
+                  <p className="font-bold leading-tight">{planningStatus === "reprovado" ? "Planejamento reprovado" : "Ajustes pedidos no planejamento"}</p>
+                  <p className="text-xs opacity-80">A equipe da Lema vai revisar e enviar uma nova versão.</p>
+                </div>
+              </div>
+            )}
             {planningApproved && (
               <div className="mb-4 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
                 <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
