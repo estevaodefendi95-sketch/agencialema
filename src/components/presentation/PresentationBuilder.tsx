@@ -1806,6 +1806,7 @@ function PostEditor({
             <option value="Reels" />
             <option value="Carrossel" />
             <option value="Estático" />
+            <option value="Story" />
           </datalist>
           <input
             placeholder="Título do post"

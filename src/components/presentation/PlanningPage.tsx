@@ -154,9 +154,10 @@ export default function PlanningPage({
   const openPos = open ? openList.findIndex((p) => p.id === open.id) + 1 : 0;
   const when = open ? scheduledAt(open) : null;
 
+  // Story só aparece pro cliente quando há stories planejados.
   const tabs: { id: Tab; label: string }[] = [
     { id: "instagram", label: "Instagram" },
-    { id: "story", label: "Story" },
+    ...(stories.length > 0 ? [{ id: "story" as Tab, label: "Story" }] : []),
     { id: "preview", label: "Preview" },
   ];
 
@@ -261,7 +262,7 @@ export default function PlanningPage({
           </>
         )}
 
-        {tab === "story" && (
+        {tab === "story" && stories.length > 0 && (
           <div className="mt-6">
             <p className="text-sm opacity-60 max-w-xl">
               Registro diário dos stories — um grupo por dia, na ordem em que vão ao ar.
