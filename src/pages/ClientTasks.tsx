@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem } from "@/components/ui/select";
+import { FilterTrigger } from "@/components/FilterTrigger";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
 import { CheckSquare, FolderKanban, Check } from "lucide-react";
 import { format } from "date-fns";
@@ -179,9 +180,7 @@ export default function ClientTasks() {
             setStatusFilter("all");
           }}
         >
-          <SelectTrigger className="w-full sm:w-[240px]">
-            <SelectValue placeholder="Projeto" />
-          </SelectTrigger>
+          <FilterTrigger label="Projeto" active={projectFilter !== "all"} />
           <SelectContent>
             <SelectItem value="all">Todos os projetos</SelectItem>
             {projects.map((p) => (
@@ -191,9 +190,7 @@ export default function ClientTasks() {
         </Select>
 
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[240px]">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
+          <FilterTrigger label="Status" active={statusFilter !== "all"} />
           <SelectContent>
             <SelectItem value="all">Todos os status</SelectItem>
             {statusOptions.map((s) => (

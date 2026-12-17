@@ -8,11 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { FilterTrigger } from "@/components/FilterTrigger";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useToast } from "@/hooks/use-toast";
 import { DragDropContext, Droppable, Draggable, type DropResult } from "@hello-pangea/dnd";
-import { LayoutGrid, List, CalendarDays, FolderKanban, Filter, CheckSquare, User, Plus, GripVertical, CornerDownRight, Check } from "lucide-react";
+import { LayoutGrid, List, CalendarDays, FolderKanban, Filter, CheckSquare, User, Plus, GripVertical, CornerDownRight, Check, X } from "lucide-react";
 import { formatDueTime } from "@/lib/taskReminders";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
 import TaskDetail from "@/components/TaskDetail";
@@ -631,9 +632,9 @@ export default function MyTasks() {
           )}
         </Button>
 
-        <div className={cn("grid grid-cols-2 gap-2 sm:flex sm:gap-3 w-full sm:w-auto", filtersOpen ? "grid" : "hidden sm:flex")}>
+        <div className={cn("grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center w-full sm:w-auto", filtersOpen ? "grid" : "hidden sm:flex")}>
           <Select value={projectFilter} onValueChange={setProjectFilter}>
-            <SelectTrigger className="h-9 w-full sm:w-[170px] text-xs"><SelectValue placeholder="Projeto" /></SelectTrigger>
+            <FilterTrigger label="Projeto" active={projectFilter !== "all"} />
             <SelectContent>
               <SelectItem value="all">Todos os projetos</SelectItem>
               {projectOptions.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
@@ -641,7 +642,7 @@ export default function MyTasks() {
           </Select>
 
           <Select value={priorityFilter} onValueChange={setPriorityFilter}>
-            <SelectTrigger className="h-9 w-full sm:w-[140px] text-xs"><SelectValue placeholder="Prioridade" /></SelectTrigger>
+            <FilterTrigger label="Prioridade" active={priorityFilter !== "all"} />
             <SelectContent>
               <SelectItem value="all">Todas prioridades</SelectItem>
               {Object.entries(PRIORITY_LABEL).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
@@ -649,7 +650,7 @@ export default function MyTasks() {
           </Select>
 
           <Select value={dueFilter} onValueChange={setDueFilter}>
-            <SelectTrigger className="h-9 w-full sm:w-[150px] text-xs"><SelectValue placeholder="Prazo" /></SelectTrigger>
+            <FilterTrigger label="Prazo" active={dueFilter !== "all"} />
             <SelectContent>
               <SelectItem value="all">Todos prazos</SelectItem>
               <SelectItem value="today">Hoje</SelectItem>
@@ -658,6 +659,17 @@ export default function MyTasks() {
               <SelectItem value="no_date">Sem data</SelectItem>
             </SelectContent>
           </Select>
+
+          {activeFilterCount > 0 && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="col-span-2 h-8 gap-1 rounded-full px-3 text-xs text-muted-foreground"
+              onClick={() => { setProjectFilter("all"); setPriorityFilter("all"); setDueFilter("all"); }}
+            >
+              <X className="h-3.5 w-3.5" /> Limpar
+            </Button>
+          )}
         </div>
       </div>
 
