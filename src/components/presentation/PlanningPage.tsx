@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { format, isToday, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { CalendarDays, Rocket, ChevronLeft, ChevronRight, Clock, Presentation as PresentationIcon, ArrowLeft } from "lucide-react";
+import { Grid3x3, CalendarDays, Rocket, ChevronLeft, ChevronRight, Clock, Presentation as PresentationIcon, ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import PresentationView, {
@@ -218,32 +218,72 @@ export default function PlanningPage({
 
         {tab === "instagram" && (
           <>
-            <div className="mt-8 flex items-center gap-5">
-              {(profile.avatar_url || pres.client_logo_url) ? (
-                <img src={profile.avatar_url || pres.client_logo_url} alt="" className="h-20 w-20 rounded-full object-cover shrink-0" />
-              ) : (
-                <div
-                  className="h-20 w-20 rounded-full shrink-0 grid place-items-center text-white text-xl font-bold"
-                  style={{ background: "linear-gradient(135deg, var(--pres-accent), #e8795a)" }}
-                >
-                  {initials}
+            <div className="mt-8 rounded-2xl bg-white border border-black/5 shadow-sm px-4 py-5 sm:px-8 sm:py-7" style={{ color: "#141414" }}>
+              <div className="flex items-start gap-4 sm:gap-12">
+                <div className="shrink-0 rounded-full p-[3px]" style={{ background: "linear-gradient(45deg,#f9ce34,#ee2a7b,#6228d7)" }}>
+                  <div className="rounded-full bg-white p-[3px]">
+                    {(profile.avatar_url || pres.client_logo_url) ? (
+                      <img src={profile.avatar_url || pres.client_logo_url} alt="" className="h-[72px] w-[72px] sm:h-32 sm:w-32 rounded-full object-cover" />
+                    ) : (
+                      <div className="h-[72px] w-[72px] sm:h-32 sm:w-32 rounded-full grid place-items-center text-white text-xl font-bold" style={{ background: "linear-gradient(135deg, var(--pres-accent), #e8795a)" }}>
+                        {initials}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    <span className="text-lg sm:text-xl font-semibold truncate">{username}</span>
+                    <span className="rounded-lg bg-[#0095f6] px-4 py-1.5 text-sm font-semibold text-white">Seguir</span>
+                    <span className="hidden sm:inline rounded-lg bg-neutral-100 px-4 py-1.5 text-sm font-semibold">Mensagem</span>
+                  </div>
+                  <div className="hidden sm:flex gap-8 mt-5 text-[15px]">
+                    <span><b>{profile.posts_count ?? feed.length}</b> publicações</span>
+                    <span><b>{profile.followers_count ?? "—"}</b> seguidores</span>
+                    <span><b>{profile.following_count ?? "—"}</b> seguindo</span>
+                  </div>
+                  <div className="hidden sm:block mt-4 text-sm leading-snug">
+                    {displayName && <div className="font-semibold">{displayName}</div>}
+                    {profile.bio && <div className="whitespace-pre-line">{profile.bio}</div>}
+                    {profile.website && <div className="font-semibold text-[#00376b] truncate">{String(profile.website).replace(/^https?:\/\//, "")}</div>}
+                  </div>
+                </div>
+              </div>
+
+              <div className="sm:hidden mt-3 text-sm leading-snug">
+                {displayName && <div className="font-semibold">{displayName}</div>}
+                {profile.bio && <div className="whitespace-pre-line">{profile.bio}</div>}
+                {profile.website && <div className="font-semibold text-[#00376b] truncate">{String(profile.website).replace(/^https?:\/\//, "")}</div>}
+              </div>
+              <div className="sm:hidden mt-4 grid grid-cols-3 gap-2 border-t border-black/10 pt-3 text-center text-sm">
+                <div><div className="font-semibold">{profile.posts_count ?? feed.length}</div><div className="text-xs opacity-70">publicações</div></div>
+                <div><div className="font-semibold">{profile.followers_count ?? "—"}</div><div className="text-xs opacity-70">seguidores</div></div>
+                <div><div className="font-semibold">{profile.following_count ?? "—"}</div><div className="text-xs opacity-70">seguindo</div></div>
+              </div>
+
+              {Array.isArray(profile.highlights) && profile.highlights.length > 0 && (
+                <div className="mt-5 flex gap-5 overflow-x-auto pb-1">
+                  {profile.highlights.map((h: any) => (
+                    <div key={h.id} className="shrink-0 w-[68px] sm:w-20 text-center">
+                      <div className="mx-auto h-[62px] w-[62px] sm:h-[74px] sm:w-[74px] rounded-full border border-black/15 p-[3px]">
+                        {h.cover_url ? <img src={h.cover_url} alt="" className="h-full w-full rounded-full object-cover" /> : <div className="h-full w-full rounded-full bg-neutral-100" />}
+                      </div>
+                      <div className="mt-1 text-xs truncate">{h.title}</div>
+                    </div>
+                  ))}
                 </div>
               )}
-              <div className="min-w-0 text-sm">
-                <div className="text-lg font-bold">{username}</div>
-                <div className="flex flex-wrap gap-x-5 gap-y-0.5 mt-1">
-                  <span><b>{profile.posts_count ?? feed.length}</b> publicações</span>
-                  {profile.followers_count != null && <span><b>{profile.followers_count}</b> seguidores</span>}
-                  {profile.following_count != null && <span><b>{profile.following_count}</b> seguindo</span>}
+
+              <div className="mt-5 -mx-4 sm:-mx-8 flex justify-center border-t border-black/10">
+                <div className="flex items-center gap-2 border-t border-black -mt-px px-6 py-3 text-xs font-semibold tracking-widest uppercase">
+                  <Grid3x3 className="h-3.5 w-3.5" /> Publicações
                 </div>
-                {displayName && <div className="font-semibold mt-1.5">{displayName}</div>}
-                {profile.bio && <div className="whitespace-pre-line opacity-80">{profile.bio}</div>}
               </div>
             </div>
 
-            <div className="mt-6 border-t border-black/10 pt-6">
+            <div className="mt-4">
               <div className="flex items-baseline justify-between mb-3">
-                <h2 className="font-bold">Feed</h2>
+                <h2 className="sr-only">Feed</h2>
                 <span className="text-xs opacity-60 hidden sm:block">Clique num carrossel para ver todas as fotos</span>
               </div>
               {assembledFeed.length > 0 ? (

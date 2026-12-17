@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import CompanyIgProfile from "@/components/CompanyIgProfile";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -306,6 +307,7 @@ export default function CompanyDetail() {
           <TabsTrigger value="tarefas">Tarefas</TabsTrigger>
           <TabsTrigger value="planejamento">Planejamento anual</TabsTrigger>
           <TabsTrigger value="fluxos">Fluxos</TabsTrigger>
+          <TabsTrigger value="instagram">Perfil Instagram</TabsTrigger>
           <TabsTrigger value="projetos">Projetos ({activeProjects.length})</TabsTrigger>
         </TabsList>
         <TabsContent value="tarefas" className="mt-0">
@@ -332,6 +334,10 @@ export default function CompanyDetail() {
       </Card>
 
         </TabsContent>
+        <TabsContent value="instagram" className="mt-0">
+          <CompanyIgProfile companyId={company.id} canEdit={canEdit} />
+        </TabsContent>
+
         <TabsContent value="fluxos" className="mt-0">
           <Card>
             <CardHeader>

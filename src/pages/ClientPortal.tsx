@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -7,9 +8,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, type CarouselApi } from "@/components/ui/carousel";
 import { cn } from "@/lib/utils";
 import * as Icons from "lucide-react";
-import { Presentation as PresentationIcon, ChevronDown, Building2, ExternalLink } from "lucide-react";
+import { Presentation as PresentationIcon, ChevronDown, Building2, ArrowLeft, ArrowRight } from "lucide-react";
 import { format } from "date-fns";
 import PlanningPage from "@/components/presentation/PlanningPage";
+import { getFeedItems } from "@/components/presentation/mediaUtils";
 import type { PresentationData, Block, Post, PostMediaRow } from "@/components/presentation/PresentationView";
 import { ptBR } from "date-fns/locale";
 
@@ -26,7 +28,8 @@ type VersionRow = {
   projectName: string;
 };
 
-type Banner = { id: string; image_url: string; title: string | null; link_url: string | null };
+type Banner = { id: string; image_url: string; image_mobile_url: string | null; title: string | null; link_url: string | null };
+type About = { title: string | null; body: string | null; image_url: string | null; image_mobile_url: string | null; cta_label: string | null; cta_url: string | null; active: boolean };
 type ServiceItem = { id: string; title: string; description: string | null; icon: string | null };
 
 const VISIBLE_ROWS = 3;
@@ -44,7 +47,15 @@ export default function ClientPortal() {
   const [versions, setVersions] = useState<VersionRow[]>([]);
   const [loadingVersions, setLoadingVersions] = useState(true);
   const [showAllVersions, setShowAllVersions] = useState(false);
-  const [selectedVersionId, setSelectedVersionId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedVersionId = searchParams.get("v");
+  const setSelectedVersionId = (id: string | null) => {
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set("v", id); else next.delete("v");
+    setSearchParams(next);
+  };
+  const [about, setAbout] = useState<About | null>(null);
+  const [cover, setCover] = useState<string[]>([]);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadingSnapshot, setLoadingSnapshot] = useState(false);
 
@@ -62,11 +73,13 @@ export default function ClientPortal() {
       }
       setCompaniesReady(true);
 
-      const [{ data: bannersData }, { data: servicesData }] = await Promise.all([
-        supabase.from("portal_banners").select("id, image_url, title, link_url").eq("active", true).order("position"),
+      const [{ data: bannersData }, { data: servicesData }, { data: aboutData }] = await Promise.all([
+        supabase.from("portal_banners").select("id, image_url, image_mobile_url, title, link_url").eq("active", true).order("position"),
         supabase.from("portal_services").select("id, title, description, icon").eq("active", true).order("position"),
+        supabase.from("portal_about").select("title, body, image_url, image_mobile_url, cta_label, cta_url, active").maybeSingle(),
       ]);
-      setBanners((bannersData || []) as Banner[]);
+      setAbout((aboutData as About | null) || null);
+      setBanners(((bannersData || []) as Banner[]).filter((b) => b.image_url));
       setServices((servicesData || []) as ServiceItem[]);
     })();
   }, [user]);
@@ -136,10 +149,22 @@ export default function ClientPortal() {
     })();
   }, [companyId, companiesReady]);
 
-  // A apresentação mais recente já abre direto no portal; o cliente pode trocar de versão.
+  // Capa da última apresentação (primeiras imagens do feed montado).
+  const featuredId = versions[0]?.id ?? null;
   useEffect(() => {
-    setSelectedVersionId(versions[0]?.id ?? null);
-  }, [versions]);
+    setCover([]);
+    if (!featuredId) return;
+    let cancelled = false;
+    (async () => {
+      const { data } = await supabase.from("presentation_versions").select("snapshot").eq("id", featuredId).maybeSingle();
+      if (cancelled) return;
+      const snap = data?.snapshot as unknown as Snapshot | undefined;
+      const ig = snap?.blocks?.find((b: any) => b.block_type === "instagram_preview");
+      const urls = ig ? getFeedItems(ig.data).filter((i) => i.type !== "video").map((i) => i.url).filter(Boolean).slice(0, 3) : [];
+      setCover(urls);
+    })();
+    return () => { cancelled = true; };
+  }, [featuredId]);
 
   useEffect(() => {
     if (!selectedVersionId) {
@@ -159,33 +184,75 @@ export default function ClientPortal() {
     };
   }, [selectedVersionId]);
 
-  function openPresentation(slug: string) {
-    window.open(`${window.location.origin}/c/${slug}`, "_blank");
-  }
-
   const featured = versions[0] || null;
   const older = useMemo(() => versions.slice(1), [versions]);
   const olderVisible = showAllVersions ? older : older.slice(0, VISIBLE_ROWS);
+  const fmt = (d: string) => format(new Date(d), "d 'de' MMM 'de' yyyy", { locale: ptBR });
+  const openedVersion = selectedVersionId ? versions.find((v) => v.id === selectedVersionId) || null : null;
 
+  const companySelect = companies.length > 1 && (
+    <div className="flex items-center gap-2">
+      <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
+      <Select value={companyId ?? undefined} onValueChange={setCompanyId}>
+        <SelectTrigger className="w-full max-w-xs">
+          <SelectValue placeholder="Selecione a empresa" />
+        </SelectTrigger>
+        <SelectContent>
+          {companies.map((c) => (
+            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  );
+
+  // ---- Apresentação aberta ----
+  if (selectedVersionId) {
+    return (
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <Button variant="ghost" size="sm" className="gap-1.5 -ml-2" onClick={() => setSelectedVersionId(null)}>
+            <ArrowLeft className="h-4 w-4" /> Voltar
+          </Button>
+          {versions.length > 1 && (
+            <Select value={selectedVersionId} onValueChange={setSelectedVersionId}>
+              <SelectTrigger className="w-full max-w-sm">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {versions.map((v, i) => (
+                  <SelectItem key={v.id} value={v.id}>
+                    {v.projectName} — {v.name}{i === 0 ? " (mais recente)" : ""} · {format(new Date(v.created_at), "d MMM", { locale: ptBR })}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+        {loadingVersions || loadingSnapshot || !snapshot ? (
+          <div className="text-center py-16 text-muted-foreground">Carregando apresentação...</div>
+        ) : (
+          <div className="-mx-4 sm:-mx-6 overflow-hidden rounded-xl">
+            <PlanningPage
+              key={selectedVersionId}
+              pres={snapshot.pres}
+              blocks={snapshot.blocks}
+              posts={snapshot.posts}
+              postMedia={snapshot.postMedia}
+              review={openedVersion ? { presentationId: openedVersion.presentation_id, versionId: selectedVersionId } : null}
+            />
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ---- Home do cliente ----
   return (
     <div className="space-y-10">
       {banners.length > 0 && <BannerCarousel banners={banners} />}
 
-      {companies.length > 1 && (
-        <div className="flex items-center gap-2">
-          <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
-          <Select value={companyId ?? undefined} onValueChange={setCompanyId}>
-            <SelectTrigger className="w-full max-w-xs">
-              <SelectValue placeholder="Selecione a empresa" />
-            </SelectTrigger>
-            <SelectContent>
-              {companies.map((c) => (
-                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      )}
+      {companySelect}
 
       {loadingVersions ? (
         <div className="text-center py-16 text-muted-foreground">Carregando...</div>
@@ -195,47 +262,91 @@ export default function ClientPortal() {
           <p>Nenhuma apresentação disponível no momento</p>
         </div>
       ) : (
-        <section className="space-y-4">
-          {versions.length > 1 && (
-            <div className="flex items-center gap-2">
-              <span className="text-sm text-muted-foreground shrink-0">Versão:</span>
-              <Select value={selectedVersionId ?? undefined} onValueChange={setSelectedVersionId}>
-                <SelectTrigger className="w-full max-w-sm">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {versions.map((v, i) => (
-                    <SelectItem key={v.id} value={v.id}>
-                      {v.projectName} — {v.name}{i === 0 ? " (mais recente)" : ""} · {format(new Date(v.created_at), "d MMM", { locale: ptBR })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+        <>
+          <section className="space-y-3">
+            <h2 className="text-lg font-semibold">Última apresentação</h2>
+            <button
+              type="button"
+              onClick={() => setSelectedVersionId(featured.id)}
+              className="group w-full text-left rounded-2xl border bg-card overflow-hidden grid md:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] hover:shadow-md transition-shadow"
+            >
+              <div className="grid grid-cols-3 gap-0.5 bg-muted aspect-[3/1] md:aspect-auto md:min-h-[200px]">
+                {cover.length > 0 ? (
+                  cover.map((u, i) => <img key={i} src={u} alt="" className="h-full w-full object-cover" loading="lazy" />)
+                ) : (
+                  <div className="col-span-3 flex items-center justify-center p-6">
+                    {featured.client_logo_url ? (
+                      <img src={featured.client_logo_url} alt={featured.projectName} className="max-h-24 object-contain" />
+                    ) : (
+                      <PresentationIcon className="h-10 w-10 text-muted-foreground" />
+                    )}
+                  </div>
+                )}
+              </div>
+              <div className="p-5 sm:p-6 flex flex-col justify-center gap-2">
+                <span className="text-xs font-medium text-primary">Mais recente · {fmt(featured.created_at)}</span>
+                <p className="text-xl font-bold leading-tight">{featured.projectName} — {featured.name}</p>
+                {featured.hero_title && <p className="text-sm text-muted-foreground line-clamp-2">{featured.hero_title}</p>}
+                <span className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
+                  Abrir e avaliar <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+                </span>
+              </div>
+            </button>
+          </section>
+
+          {older.length > 0 && (
+            <section className="space-y-3">
+              <h2 className="text-lg font-semibold">Apresentações anteriores</h2>
+              <div className="space-y-2">
+                {olderVisible.map((v) => (
+                  <button
+                    key={v.id}
+                    onClick={() => setSelectedVersionId(v.id)}
+                    className="w-full flex items-center justify-between gap-3 text-left border rounded-lg px-4 py-3 hover:bg-accent/50 transition-colors"
+                  >
+                    <span className="font-medium truncate">{v.projectName} — {v.name}</span>
+                    <span className="text-sm text-muted-foreground shrink-0 flex items-center gap-2">
+                      <span className="hidden sm:inline">{fmt(v.created_at)}</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
+                  </button>
+                ))}
+              </div>
+              {older.length > VISIBLE_ROWS && (
+                <Button variant="ghost" size="sm" className="gap-1 text-muted-foreground" onClick={() => setShowAllVersions((x) => !x)}>
+                  {showAllVersions ? "Ver menos" : `Ver mais (${older.length - VISIBLE_ROWS})`}
+                  <ChevronDown className={cn("h-4 w-4 transition-transform", showAllVersions && "rotate-180")} />
+                </Button>
+              )}
+            </section>
           )}
-          {loadingSnapshot || !snapshot ? (
-            <div className="text-center py-16 text-muted-foreground">Carregando apresentação...</div>
-          ) : (
-            <div className="-mx-4 sm:-mx-6 -mt-2 overflow-hidden rounded-xl">
-              <PlanningPage
-                key={selectedVersionId}
-                pres={snapshot.pres}
-                blocks={snapshot.blocks}
-                posts={snapshot.posts}
-                postMedia={snapshot.postMedia}
-                review={
-                  selectedVersionId
-                    ? { presentationId: versions.find((v) => v.id === selectedVersionId)!.presentation_id, versionId: selectedVersionId }
-                    : null
-                }
-              />
+        </>
+      )}
+
+      {about && about.active && (about.title || about.body || about.image_url) && (
+        <section className="rounded-2xl border overflow-hidden bg-card">
+          {about.image_url && (
+            <picture>
+              {about.image_mobile_url && <source media="(max-width: 639px)" srcSet={about.image_mobile_url} />}
+              <img src={about.image_url} alt={about.title || ""} className="w-full object-cover max-h-[320px]" loading="lazy" />
+            </picture>
+          )}
+          {(about.title || about.body || about.cta_url) && (
+            <div className="p-5 sm:p-7 space-y-3">
+              {about.title && <h2 className="text-xl font-bold">{about.title}</h2>}
+              {about.body && <p className="text-sm sm:text-base text-muted-foreground whitespace-pre-line">{about.body}</p>}
+              {about.cta_url && (
+                <Button asChild className="mt-1">
+                  <a href={about.cta_url} target="_blank" rel="noreferrer">{about.cta_label || "Saiba mais"}</a>
+                </Button>
+              )}
             </div>
           )}
         </section>
       )}
 
       {services.length > 0 && (
-        <section className="space-y-4 pt-4 border-t">
+        <section className="space-y-4">
           <h2 className="text-lg font-semibold">Nossos serviços</h2>
           <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((s) => {
@@ -293,8 +404,11 @@ function BannerCarousel({ banners }: { banners: Banner[] }) {
           {banners.map((b) => (
             <CarouselItem key={b.id}>
               <Wrapper banner={b}>
-                <div className="relative w-full aspect-[21/9] sm:aspect-[3/1] rounded-xl overflow-hidden bg-muted">
-                  <img src={b.image_url} alt={b.title || ""} className="w-full h-full object-cover" />
+                <div className={cn("relative w-full rounded-xl overflow-hidden bg-muted sm:aspect-[3/1]", b.image_mobile_url ? "aspect-[4/5]" : "aspect-[16/9]")}>
+                  <picture>
+                    {b.image_mobile_url && <source media="(max-width: 639px)" srcSet={b.image_mobile_url} />}
+                    <img src={b.image_url} alt={b.title || ""} className="w-full h-full object-cover" />
+                  </picture>
                   {b.title && (
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent p-4">
                       <p className="text-white font-semibold">{b.title}</p>
