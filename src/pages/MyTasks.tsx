@@ -676,13 +676,13 @@ export default function MyTasks() {
                 {statusColumns.map((col) => {
                   const colTasks = filteredTasks.filter((t) => t.status === col.slug);
                   return (
-                    <div key={col.slug} className="group rounded-lg p-3 min-h-[200px] min-w-[85vw] w-[85vw] md:min-w-[280px] md:w-[280px] shrink-0 snap-start flex flex-col" style={{ backgroundColor: `${col.color}10` }}>
-                      <div className="flex items-center justify-between mb-3">
+                    <div key={col.slug} className="group rounded-lg bg-muted/50 p-2 min-h-[200px] min-w-[85vw] w-[85vw] md:min-w-[296px] md:w-[296px] shrink-0 snap-start flex flex-col">
+                      <div className="mb-2 flex items-center justify-between rounded-md bg-muted px-2 py-1.5">
                         <div className="flex items-center gap-2">
                           <span className="h-4 w-4 rounded-full shrink-0 border border-border" style={{ backgroundColor: col.color }} />
                           <h3 className="font-semibold text-sm">{col.label}</h3>
                         </div>
-                        <Badge variant="secondary" className="text-xs">{colTasks.length}</Badge>
+                        <span className="px-1 text-sm text-muted-foreground">{colTasks.length}</span>
                       </div>
                       <Droppable droppableId={col.slug}>
                         {(prov) => (

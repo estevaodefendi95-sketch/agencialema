@@ -19,7 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { CalendarDays, ChevronLeft, ChevronRight, FolderKanban } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getEntityColor, PROJECT_COLOR_PALETTE } from "@/lib/colorPalette";
 import { AssigneeAvatar } from "@/components/AssigneeAvatar";
@@ -286,23 +286,31 @@ export default function ClientCalendar() {
                 {dayTasks.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Nenhuma tarefa neste dia</p>
                 ) : (
-                  <div className="space-y-2">
-                    {dayTasks.map((t) => (
-                      <div key={t.id} className="flex items-center justify-between gap-3 rounded-lg border border-l-4 p-3" style={{ borderLeftColor: t.color, backgroundColor: `${t.color}15` }}>
-                        <div className="flex items-center gap-2 min-w-0">
-                          {(t.assigned_to || t.assigneeName) && (
-                            <AssigneeAvatar url={t.assigneeAvatarUrl} name={t.assigneeName} className="h-5 w-5 shrink-0" />
-                          )}
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium truncate">{t.title}</p>
-                            <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                              <FolderKanban className="h-3 w-3" /> {t.projectName}
-                            </p>
+                  <div className="rounded-lg border bg-card divide-y overflow-hidden">
+                    {dayTasks.map((t) => {
+                      const done = t.status === "concluido" || t.status === "aprovado";
+                      return (
+                        <div key={t.id} className="flex items-center gap-3 px-3 py-2.5 text-sm" style={{ borderLeft: `4px solid ${t.color}` }}>
+                          <span
+                            className={cn(
+                              "h-[18px] w-[18px] shrink-0 rounded-full border flex items-center justify-center",
+                              done ? "bg-emerald-500 border-emerald-500 text-white" : "border-muted-foreground/50 text-transparent",
+                            )}
+                            aria-hidden="true"
+                          >
+                            <Check className="h-3 w-3" strokeWidth={3} />
+                          </span>
+                          <div className="min-w-0 flex-1">
+                            <p className={cn("truncate", done && "line-through text-muted-foreground")}>{t.title}</p>
+                            <p className="text-xs text-muted-foreground truncate">{t.projectName}</p>
                           </div>
+                          <Badge variant="secondary" className="shrink-0 text-[11px]">{statusLabelFor(t)}</Badge>
+                          {(t.assigned_to || t.assigneeName) && (
+                            <AssigneeAvatar url={t.assigneeAvatarUrl} name={t.assigneeName} className="h-6 w-6 shrink-0" />
+                          )}
                         </div>
-                        <Badge variant="secondary" className="shrink-0">{statusLabelFor(t)}</Badge>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </CardContent>
