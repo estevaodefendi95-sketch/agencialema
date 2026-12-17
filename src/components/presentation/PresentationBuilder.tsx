@@ -25,6 +25,11 @@ import PresentationView from "./PresentationView";
 
 const MAX_MEDIA_MB = 50;
 
+// Acrescenta fotos ao carrossel de um tile do feed e marca o tile como carrossel.
+function addSlides(items: FeedItem[], index: number, urls: string[]): FeedItem[] {
+  return items.map((it, j) => (j === index ? { ...it, type: "carousel" as const, slides: [...(it.slides || []), ...urls] } : it));
+}
+
 // Upload direto (sem recorte) pra arquivos que o ImageCropper não processa,
 // como vídeo. Usado pelas galerias e pelos posts do planejamento.
 async function uploadRawMedia(file: File, folder: string): Promise<{ url: string | null; error: string | null }> {
@@ -877,6 +882,9 @@ function BlockEditor({ block, onChange, posts, postMedia, onAddPost, onPatchPost
   const [queue, setQueue] = useState<File[]>([]);
   const [current, setCurrent] = useState<File | null>(null);
   const [uploadingGallery, setUploadingGallery] = useState(false);
+  // Índice do tile do feed que está recebendo fotos de carrossel (null = nova capa).
+  const [slideTarget, setSlideTarget] = useState<number | null>(null);
+  const [slidesOpen, setSlidesOpen] = useState<number | null>(null);
 
   function handleFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files || []);
@@ -960,7 +968,9 @@ function BlockEditor({ block, onChange, posts, postMedia, onAddPost, onPatchPost
   }
 
   function handleCropped(url: string, isMulti: boolean) {
-    if (isInsta) {
+    if (isInsta && slideTarget !== null) {
+      setFeedItems(addSlides(getFeedItems(block.data), slideTarget, [url]));
+    } else if (isInsta) {
       setFeedItems([...getFeedItems(block.data), { url, type: "photo" }]);
     } else if (isGallery) {
       const items = getGalleryItems(block.data);
@@ -978,6 +988,7 @@ function BlockEditor({ block, onChange, posts, postMedia, onAddPost, onPatchPost
       setCurrent(next);
     } else {
       setCurrent(null);
+      setSlideTarget(null);
     }
   }
 
@@ -985,6 +996,7 @@ function BlockEditor({ block, onChange, posts, postMedia, onAddPost, onPatchPost
     const filesToProcess = [current, ...queue].filter((f): f is File => !!f);
     setQueue([]);
     setCurrent(null);
+    const target = slideTarget;
     const newUrls: string[] = [];
     for (const f of filesToProcess) {
       try {
@@ -996,7 +1008,9 @@ function BlockEditor({ block, onChange, posts, postMedia, onAddPost, onPatchPost
       }
     }
     if (newUrls.length > 0) {
-      if (isInsta) {
+      if (isInsta && target !== null) {
+        setFeedItems(addSlides(getFeedItems(block.data), target, newUrls));
+      } else if (isInsta) {
         setFeedItems([...getFeedItems(block.data), ...newUrls.map((url) => ({ url, type: "photo" as const }))]);
       } else {
         onChange({ ...block.data, images: [...(block.data.images || []), ...newUrls] });
@@ -1007,6 +1021,7 @@ function BlockEditor({ block, onChange, posts, postMedia, onAddPost, onPatchPost
   function cancelCrop() {
     setCurrent(null);
     setQueue([]);
+    setSlideTarget(null);
   }
 
   // Determine aspect for each block type
@@ -1322,6 +1337,17 @@ function BlockEditor({ block, onChange, posts, postMedia, onAddPost, onPatchPost
                           </button>
                         )}
                         {!disabled && (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); setSlidesOpen(i); }}
+                            onMouseDown={(e) => e.stopPropagation()}
+                            className="absolute top-8 left-1.5 h-5 min-w-5 px-1 rounded-full bg-white/95 text-[#1B1BC7] text-[10px] font-bold shadow-sm flex items-center justify-center gap-0.5"
+                            title="Adicionar fotos ao carrossel"
+                          >
+                            {item.slides && item.slides.length > 0 ? <>+{item.slides.length}</> : <Plus className="h-3 w-3" />}
+                          </button>
+                        )}
+                        {!disabled && (
                           <div className="absolute inset-x-1.5 bottom-1.5 flex items-center justify-between gap-1">
                             <button
                               type="button"
@@ -1371,6 +1397,69 @@ function BlockEditor({ block, onChange, posts, postMedia, onAddPost, onPatchPost
             )}
           </Droppable>
         </div>
+        {slidesOpen !== null && feedItems[slidesOpen] && (
+          <Dialog open onOpenChange={(o) => !o && setSlidesOpen(null)}>
+            <DialogContent className="max-w-lg">
+              <DialogHeader>
+                <DialogTitle>Carrossel do post {slidesOpen + 1}</DialogTitle>
+              </DialogHeader>
+              <p className="text-xs text-muted-foreground">A primeira foto é a capa que aparece no feed. Adicione quantas fotos quiser; elas viram os slides do carrossel.</p>
+              {(() => {
+                const idx = slidesOpen;
+                const it = feedItems[idx];
+                const all = [it.url, ...(it.slides || [])];
+                const save = (urls: string[]) => {
+                  const [cover, ...slides] = urls;
+                  setFeedItems(feedItems.map((x, j) => (j === idx ? { ...x, url: cover, slides, type: slides.length > 0 ? "carousel" : x.type === "carousel" ? "photo" : x.type } : x)));
+                };
+                return (
+                  <div className="grid grid-cols-4 gap-2">
+                    {all.map((u, k) => (
+                      <div key={u + k} className="group relative aspect-square overflow-hidden rounded-lg border bg-muted">
+                        <img src={u} alt="" className="h-full w-full object-cover" />
+                        <span className="absolute left-1 top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-white/95 px-1 text-[9px] font-bold">{k === 0 ? "Capa" : k + 1}</span>
+                        {all.length > 1 && (
+                          <button type="button" onClick={() => save(all.filter((_, m) => m !== k))} className="absolute right-1 top-1 flex h-5 w-5 items-center justify-center rounded-full bg-white/95 shadow-sm" title="Remover">
+                            <X className="h-3 w-3" />
+                          </button>
+                        )}
+                        <div className="absolute inset-x-1 bottom-1 flex justify-between">
+                          <button type="button" disabled={k === 0} onClick={() => { const n = [...all]; [n[k - 1], n[k]] = [n[k], n[k - 1]]; save(n); }} className="flex h-5 w-5 items-center justify-center rounded-full bg-white/95 shadow-sm disabled:opacity-0">
+                            <ChevronLeft className="h-3 w-3" />
+                          </button>
+                          <button type="button" disabled={k === all.length - 1} onClick={() => { const n = [...all]; [n[k + 1], n[k]] = [n[k], n[k + 1]]; save(n); }} className="flex h-5 w-5 items-center justify-center rounded-full bg-white/95 shadow-sm disabled:opacity-0">
+                            <ChevronRight className="h-3 w-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    <label className="flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border-2 border-dashed border-[#1B1BC7]/30 text-[#1B1BC7] hover:bg-[#1B1BC7]/5">
+                      <input
+                        type="file"
+                        accept="image/*"
+                        multiple
+                        className="hidden"
+                        onChange={(e) => {
+                          const files = Array.from(e.target.files || []);
+                          e.target.value = "";
+                          if (!files.length) return;
+                          setSlideTarget(idx);
+                          setQueue(files.slice(1));
+                          setCurrent(files[0]);
+                        }}
+                      />
+                      <Plus className="h-5 w-5" />
+                      <span className="text-[10px] font-semibold uppercase">Foto</span>
+                    </label>
+                  </div>
+                );
+              })()}
+              <DialogFooter>
+                <Button onClick={() => setSlidesOpen(null)}>Concluir</Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+        )}
         {current && (
           <ImageCropper
             file={current}

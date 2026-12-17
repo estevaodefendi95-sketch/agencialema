@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { format, parseISO } from "date-fns";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, type CarouselApi } from "@/components/ui/carousel";
 import { ChevronLeft, ChevronRight, ChevronDown, Plus, Grid3x3, Play, UserSquare2, Presentation as PresentationIcon, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -721,9 +722,22 @@ export function InstagramPreview({ data, hideHeading = false }: { data: any; hid
   const isFull = layout === "full_profile";
   const highlights: { id: string; title: string; cover_url: string }[] = data?.highlights || [];
   const { ref: fitRef, scale } = useFitScale(PHONE_BOX_W, PHONE_BOX_H, PHONE_MAX_SCALE);
+  const [openPost, setOpenPost] = useState<number | null>(null);
+  const openItem = openPost !== null ? items[openPost] : null;
 
   return (
     <section className="animate-fade-in w-full h-full flex flex-col items-center">
+      {openItem && (
+        <Dialog open onOpenChange={(o) => !o && setOpenPost(null)}>
+          <DialogContent className="max-w-md">
+            <DialogTitle className="sr-only">Carrossel</DialogTitle>
+            <MediaCarousel
+              items={[openItem.url, ...(openItem.slides || [])].map((url) => ({ url, type: "image" as const }))}
+              mediaClassName="aspect-square w-full object-cover rounded-lg"
+            />
+          </DialogContent>
+        </Dialog>
+      )}
       <div className={cn("shrink-0 text-center", hideHeading && "hidden")}>
         <h2 className="pres-display text-2xl md:text-4xl font-bold tracking-tight">
           {isFull ? "Preview do Perfil" : "Preview do Feed"}
@@ -806,7 +820,11 @@ export function InstagramPreview({ data, hideHeading = false }: { data: any; hid
                     </div>
                   ) : (
                     items.map((item, i) => (
-                      <div key={i} className="relative aspect-square bg-neutral-100">
+                      <div
+                        key={i}
+                        className={cn("relative aspect-square bg-neutral-100", item.type === "carousel" && item.slides?.length ? "cursor-pointer" : "")}
+                        onClick={() => item.type === "carousel" && item.slides?.length && setOpenPost(i)}
+                      >
                         {detectMediaType(item.url) === "video" ? (
                           <video src={item.url} muted playsInline preload="metadata" className="w-full h-full object-cover" />
                         ) : (
