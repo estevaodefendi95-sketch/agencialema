@@ -66,13 +66,21 @@ export default function AdminSettings() {
   }, [isAdmin]);
 
   const saveGlobal = async () => {
-    if (!settingsId) return;
-    await supabase.from("app_settings").update({
+    const values = {
       app_name: appName,
       logo_url: logoUrl,
       login_app_name: loginAppName,
       login_logo_url: loginLogoUrl,
-    }).eq("id", settingsId);
+    };
+    // Se ainda não existe a linha de configurações, cria; senão atualiza.
+    const { data, error } = settingsId
+      ? await supabase.from("app_settings").update(values).eq("id", settingsId).select("id")
+      : await supabase.from("app_settings").insert(values).select("id");
+    if (error || !data || data.length === 0) {
+      toast({ title: "Não foi possível salvar", description: error?.message || "Sem permissão para alterar as configurações.", variant: "destructive" });
+      return;
+    }
+    if (!settingsId) setSettingsId(data[0].id);
     toast({ title: "Configurações salvas" });
     window.dispatchEvent(new Event("app-settings-changed"));
   };
