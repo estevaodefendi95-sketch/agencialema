@@ -19,17 +19,17 @@ export function ClientPortalLayout() {
     <div className="flex flex-col bg-muted/20" style={{ minHeight: "100dvh" }}>
       <header
         className="flex items-center justify-between border-b bg-background px-4 sm:px-6 shrink-0"
-        style={{ paddingTop: "env(safe-area-inset-top)", height: "calc(3.5rem + env(safe-area-inset-top))" }}
+        style={{ paddingTop: "env(safe-area-inset-top)", height: "calc(4.25rem + env(safe-area-inset-top))" }}
       >
-        <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center shrink-0 overflow-hidden rounded-md bg-muted h-8 w-8">
+        <div className="flex items-center gap-3">
+          <div className="flex items-center justify-center shrink-0 overflow-hidden rounded-full bg-white border border-border shadow-sm h-11 w-11">
             {logo_url ? (
-              <img src={logo_url} alt="Logo" className="max-h-full max-w-full object-contain" />
+              <img src={logo_url} alt="Logo" className="h-full w-full object-cover" />
             ) : (
               <LayoutDashboard className="h-5 w-5 text-primary" />
             )}
           </div>
-          <span className="font-semibold text-base">{app_name}</span>
+          <span className="font-bold text-lg">{app_name}</span>
         </div>
         <div className="flex items-center gap-3">
           {user?.email && (
