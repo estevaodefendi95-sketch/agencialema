@@ -4,6 +4,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { GlobalSearch } from "@/components/GlobalSearch";
 import { MobileBottomNav } from "@/components/MobileBottomNav";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { AssistantChat } from "@/components/AssistantChat";
 
 export function AppLayout() {
   const isMobile = useIsMobile();
@@ -34,6 +35,7 @@ export function AppLayout() {
           </main>
         </div>
         {isMobile && <MobileBottomNav />}
+        <AssistantChat />
       </div>
     </SidebarProvider>
   );
