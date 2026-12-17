@@ -25,6 +25,15 @@ import PresentationView from "./PresentationView";
 
 const MAX_MEDIA_MB = 50;
 
+// "https://instagram.com/artflor/?hl=pt" ou "@artflor" -> "@artflor".
+function igHandle(raw?: string | null): string | null {
+  if (!raw) return null;
+  const t = raw.trim();
+  const m = t.match(/instagram\.com\/([^/?#\s]+)/i);
+  const h = (m ? m[1] : t).replace(/^@/, "").trim();
+  return h && /^[\w.]+$/.test(h) ? `@${h}` : null;
+}
+
 // Acrescenta fotos ao carrossel de um tile do feed e marca o tile como carrossel.
 function addSlides(items: FeedItem[], index: number, urls: string[]): FeedItem[] {
   return items.map((it, j) => (j === index ? { ...it, type: "carousel" as const, slides: [...(it.slides || []), ...urls] } : it));
@@ -191,6 +200,7 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
   const { toast } = useToast();
   const [pres, setPres] = useState<Presentation | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
+  const [companyIg, setCompanyIg] = useState<string | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [postMedia, setPostMedia] = useState<PostMediaRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -269,8 +279,9 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
     if (canEdit) {
       const { data: proj } = await supabase.from("projects").select("company_id").eq("id", projectId).maybeSingle();
       if (proj?.company_id) {
-        const { data: company } = await supabase.from("companies").select("logo_url").eq("id", proj.company_id).maybeSingle();
+        const { data: company } = await supabase.from("companies").select("logo_url, instagram_url").eq("id", proj.company_id).maybeSingle();
         companyLogo = company?.logo_url || null;
+        setCompanyIg(igHandle(company?.instagram_url));
       }
     }
 
@@ -434,6 +445,19 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
       toast({ title: "Não foi possível salvar", description: error.message, variant: "destructive" });
     }
   }
+
+  // Perfil do Instagram: se o @ ou o avatar ainda estão vazios, puxa do cadastro
+  // da empresa (Instagram do cliente e logo). Só preenche o que está vazio.
+  useEffect(() => {
+    if (!canEdit || !pres) return;
+    const ig = blocks.find((b) => b.block_type === "instagram_preview");
+    if (!ig) return;
+    const patch: any = {};
+    if (!ig.data?.username && companyIg) patch.username = companyIg;
+    if (!ig.data?.avatar_url && pres.client_logo_url) patch.avatar_url = pres.client_logo_url;
+    if (Object.keys(patch).length > 0) patchBlock(ig.id, { ...ig.data, ...patch });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocks, companyIg, pres?.client_logo_url, canEdit]);
 
   async function patchBlock(id: string, data: any) {
     setBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, data } : b)));
