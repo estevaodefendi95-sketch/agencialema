@@ -463,7 +463,7 @@ function BannerCarousel({ banners }: { banners: Banner[] }) {
                     <>
                       <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/75 via-black/40 to-transparent pointer-events-none" />
                       <div className="absolute left-5 right-5 bottom-5 sm:left-8 sm:right-8 sm:bottom-6">
-                        <span className="block max-w-2xl text-xl sm:text-2xl lg:text-3xl font-extrabold leading-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">{b.title}</span>
+                        <span className="block max-w-[85%] sm:max-w-xl text-lg sm:text-2xl lg:text-3xl font-extrabold leading-snug text-balance text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">{b.title}</span>
                       </div>
                     </>
                   )}
