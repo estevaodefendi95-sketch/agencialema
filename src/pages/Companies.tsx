@@ -1,6 +1,6 @@
 import { InstagramIcon } from "@/components/InstagramIcon";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -63,6 +63,8 @@ export default function Companies() {
   const { isAdmin, isEditor } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [loaded, setLoaded] = useState(false);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [projectsByCompany, setProjectsByCompany] = useState<Record<string, { id: string; name: string }[]>>({});
   const [planningPopoverFor, setPlanningPopoverFor] = useState<string | null>(null);
@@ -124,9 +126,22 @@ export default function Companies() {
     } else {
       setWorkflowProfiles({});
     }
+    setLoaded(true);
   };
 
   useEffect(() => { load(); }, []);
+
+  // Vindo da página do projeto (?editar=<id>): abre direto a edição do cliente.
+  useEffect(() => {
+    const id = searchParams.get("editar");
+    if (!id || !loaded) return;
+    const c = companies.find((x) => x.id === id);
+    if (c && isAdmin) openEdit(c);
+    const next = new URLSearchParams(searchParams);
+    next.delete("editar");
+    setSearchParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, companies, searchParams, isAdmin]);
 
   // Quem tem acesso à empresa em edição (mesmo critério do NewTaskDialog:
   // user_company_access aprovado, sem clientes, + admins) — pool de seleção
@@ -280,7 +295,7 @@ export default function Companies() {
             </TableHeader>
             <TableBody>
               {companies.map((c) => (
-                <TableRow key={c.id}>
+                <TableRow key={c.id} className="cursor-pointer" onClick={() => navigate(`/empresas/${c.id}`)}>
                   <TableCell>
                     {c.logo_url ? (
                       <img src={c.logo_url} alt={c.name} className="h-8 w-8 object-cover rounded-full border" />
@@ -316,7 +331,7 @@ export default function Companies() {
                       );
                     })()}
                   </TableCell>
-                  <TableCell>
+                  <TableCell onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center gap-2">
                       {c.website_url && (
                         <a href={c.website_url} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-primary transition-colors" title="Link">
@@ -332,7 +347,7 @@ export default function Companies() {
                     </div>
                   </TableCell>
                   {isAdmin && (
-                    <TableCell className="text-right">
+                    <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="icon" onClick={() => openEdit(c)}><Pencil className="h-4 w-4" /></Button>
                         <Button variant="ghost" size="icon" onClick={() => remove(c.id)}><Trash2 className="h-4 w-4 text-destructive" /></Button>

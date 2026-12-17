@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { format, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
@@ -911,7 +911,18 @@ export default function KanbanBoard() {
             </div>
           )}
           <div>
-            {companyName && <p className="text-xs text-muted-foreground">{companyName}</p>}
+            {companyName && (
+              <p className="text-xs text-muted-foreground flex items-center gap-1.5">
+                {companyId ? (
+                  <Link to={`/empresas/${companyId}`} className="hover:text-primary hover:underline" title="Abrir cliente">{companyName}</Link>
+                ) : companyName}
+                {companyId && isAdmin && (
+                  <Link to={`/empresas?editar=${companyId}`} className="text-muted-foreground hover:text-primary" title="Editar cliente">
+                    <Pencil className="h-3 w-3" />
+                  </Link>
+                )}
+              </p>
+            )}
             <div className="flex items-center gap-2">
               <h2 className="text-2xl font-bold">{projectName}</h2>
               {projectId && (
