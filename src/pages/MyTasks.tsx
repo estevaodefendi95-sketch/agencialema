@@ -787,7 +787,7 @@ export default function MyTasks() {
             <Card>
               <CardContent className="p-0">
                 <div className="divide-y">
-                  <div className="grid grid-cols-[auto_2fr_1fr_110px_130px_150px] gap-3 px-4 py-2 bg-muted/40 text-xs font-medium text-muted-foreground">
+                  <div className="grid grid-cols-[18px_minmax(0,2fr)_minmax(0,1fr)_110px_130px_150px] gap-3 px-4 py-2 bg-muted/40 text-xs font-medium text-muted-foreground">
                     <span></span>
                     <span>Tarefa</span>
                     <span>Projeto</span>
@@ -801,7 +801,7 @@ export default function MyTasks() {
                     <div
                       key={t.id}
                       onClick={() => setSelectedTaskId(t.id)}
-                      className="grid grid-cols-[auto_2fr_1fr_110px_130px_150px] gap-3 px-4 py-2.5 items-center hover:bg-accent/40 text-sm cursor-pointer"
+                      className="grid grid-cols-[18px_minmax(0,2fr)_minmax(0,1fr)_110px_130px_150px] gap-3 px-4 py-2.5 items-center hover:bg-accent/40 text-sm cursor-pointer"
                     >
                       <button
                         type="button"
