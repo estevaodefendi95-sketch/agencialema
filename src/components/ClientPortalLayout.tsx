@@ -6,7 +6,7 @@ import { NavLink } from "@/components/NavLink";
 import { LayoutDashboard, LayoutGrid, CheckSquare, CalendarDays, LogOut } from "lucide-react";
 
 const PORTAL_TABS = [
-  { title: "Visão Geral", to: "/portal", icon: LayoutGrid, end: true },
+  { title: "Apresentação", to: "/portal", icon: LayoutGrid, end: true },
   { title: "Tarefas", to: "/portal/tarefas", icon: CheckSquare, end: false },
   { title: "Calendário", to: "/portal/calendario", icon: CalendarDays, end: false },
 ];

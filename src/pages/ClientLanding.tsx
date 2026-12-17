@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { format } from "date-fns";
+import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import PlanningPage from "@/components/presentation/PlanningPage";
 import { type PresentationData, type Block, type Post, type PostMediaRow } from "@/components/presentation/PresentationView";
@@ -21,6 +22,8 @@ type VersionEntry = {
 
 export default function ClientLanding() {
   const { slug } = useParams<{ slug: string }>();
+  const { isClient } = useAuth();
+  const [presentationId, setPresentationId] = useState<string | null>(null);
   const [versions, setVersions] = useState<VersionEntry[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -44,6 +47,7 @@ export default function ClientLanding() {
         return;
       }
 
+      setPresentationId(data.id);
       // A página pública mostra todos os lançamentos liberados pro cliente
       // (visible_to_client) — a policy pública já garante esse filtro, mas
       // deixamos explícito aqui também. O mais recente vem em destaque; os
@@ -118,6 +122,7 @@ export default function ClientLanding() {
         blocks={selected.snapshot.blocks}
         posts={selected.snapshot.posts}
         postMedia={selected.snapshot.postMedia}
+        review={isClient && presentationId ? { presentationId, versionId: selected.id } : null}
       />
 
       {olderVersions.length > 0 && (

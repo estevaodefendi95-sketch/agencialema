@@ -30,9 +30,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<UserRole>(null);
   const [status, setStatus] = useState<UserStatus>(null);
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [baseLoading, setLoading] = useState(true);
+  // Só considera o login pronto depois de saber o papel do usuário — senão o
+  // cliente vê por um instante a tela interna antes de ser levado ao portal.
+  const [metaUserId, setMetaUserId] = useState<string | null>(null);
 
   const fetchUserMeta = async (userId: string) => {
+    try {
+      await loadUserMeta(userId);
+    } finally {
+      setMetaUserId(userId);
+    }
+  };
+
+  const loadUserMeta = async (userId: string) => {
     const { data: profile } = await supabase
       .from("profiles")
       .select("status, avatar_url")
@@ -73,6 +84,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else {
           setRole(null);
           setStatus(null);
+          setMetaUserId(null);
         }
         setLoading(false);
       }
@@ -112,6 +124,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus(null);
     setAvatarUrl(null);
   };
+
+  const loading = baseLoading || (!!user && metaUserId !== user.id);
 
   const isAdmin = role === "admin";
   const isEditor = role === "editor";

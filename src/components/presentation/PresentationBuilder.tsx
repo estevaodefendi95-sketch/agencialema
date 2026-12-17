@@ -21,6 +21,7 @@ import { format } from "date-fns";
 import ImageCropper, { processInstagramFile, uploadProcessedImage } from "@/components/ImageCropper";
 import { detectMediaType, getFeedItems, getGalleryItems, getPostMediaItems, isLegacyPostMedia, type FeedItem, type FeedItemType, type MediaItem, type PostMediaRow } from "./mediaUtils";
 import PresentationView from "./PresentationView";
+import { TeamFeedbackPanel } from "./Feedback";
 
 
 const MAX_MEDIA_MB = 50;
@@ -644,6 +645,10 @@ export default function PresentationBuilder({ projectId, projectName }: { projec
           )}
         </CardContent>
       </Card>
+
+      {versions[0] && (
+        <TeamFeedbackPanel presentationId={pres.id} version={versions[0]} posts={posts as any} />
+      )}
 
       {/* Níveis fixos da edição — ordem fixa, sem adicionar/remover/reordenar */}
       <DragDropContext onDragEnd={onDragEnd}>
