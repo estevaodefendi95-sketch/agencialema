@@ -142,17 +142,24 @@ const tools: Record<string, {
       if (error) return fail(error.message);
       if (!t) return fail("Tarefa não encontrada ou sem acesso.");
       const [{ data: comments }, { data: assignees }, { data: deps }] = await Promise.all([
-        sb.from("task_comments").select("content, created_at, profiles:user_id(full_name, nickname)").eq("task_id", a.task_id).order("created_at"),
-        (sb.from as any)("task_assignees").select("profiles:user_id(full_name, nickname)").eq("task_id", a.task_id),
+        sb.from("task_comments").select("content, created_at, user_id").eq("task_id", a.task_id).order("created_at"),
+        (sb.from as any)("task_assignees").select("user_id").eq("task_id", a.task_id),
         (sb.from as any)("task_dependencies").select("depends_on:depends_on_task_id(id, title, status)").eq("task_id", a.task_id),
       ]);
+      // Nomes buscados à parte: task_comments/task_assignees não têm FK direta para profiles.
+      const ids = [...new Set([...((comments || []) as any[]), ...((assignees || []) as any[])].map((x) => x.user_id).filter(Boolean))];
+      const names: Record<string, string | null> = {};
+      if (ids.length) {
+        const { data: profs } = await sb.from("profiles").select("id, full_name, nickname, email").in("id", ids);
+        for (const p of (profs || []) as any[]) names[p.id] = nameOf(p);
+      }
       return text({
         ...shapeTask(t),
         description: (t as any).description,
         start_date: (t as any).start_date,
-        extra_assignees: ((assignees || []) as any[]).map((x) => nameOf(x.profiles)),
+        extra_assignees: ((assignees || []) as any[]).map((x) => names[x.user_id] ?? x.user_id),
         blocked_by: ((deps || []) as any[]).map((x) => x.depends_on),
-        comments: ((comments || []) as any[]).map((c) => ({ by: nameOf(c.profiles), at: c.created_at, text: c.content })),
+        comments: ((comments || []) as any[]).map((c) => ({ by: names[c.user_id] ?? null, at: c.created_at, text: c.content })),
       });
     },
   },
