@@ -58,7 +58,7 @@ export default function ClientPortal() {
   const [cover, setCover] = useState<string | null>(null);
   const [postCount, setPostCount] = useState<number | null>(null);
   // versões com a apresentação inteira aprovada pelo cliente (post_id nulo) + posts aprovados por versão
-  const [approvedVersions, setApprovedVersions] = useState<Set<string>>(new Set());
+  const [overallByVersion, setOverallByVersion] = useState<Record<string, string>>({});
   const [approvedPostsByVersion, setApprovedPostsByVersion] = useState<Record<string, number>>({});
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadingSnapshot, setLoadingSnapshot] = useState(false);
@@ -212,14 +212,30 @@ export default function ClientPortal() {
           posts.get(r.version_id)!.set(r.post_id, r.status);
         }
       });
-      setApprovedVersions(new Set([...overall].filter(([, st]) => st === "aprovado").map(([id]) => id)));
+      setOverallByVersion(Object.fromEntries([...overall].filter(([, st]) => !!st).map(([id, st]) => [id, st as string])));
       const counts: Record<string, number> = {};
       posts.forEach((m, id) => { counts[id] = [...m.values()].filter((st) => st === "aprovado").length; });
       setApprovedPostsByVersion(counts);
     })();
-  }, [versions]);
-  const isApproved = (id: string, total?: number | null) =>
-    approvedVersions.has(id) || (!!total && total > 0 && (approvedPostsByVersion[id] || 0) >= total);
+  }, [versions, selectedVersionId]);
+  // Status atual da versão: retorno mais recente da apresentação inteira; sem ele, "aprovado" se todos os posts foram aprovados.
+  const statusOf = (id: string, total?: number | null): string | null =>
+    overallByVersion[id] ?? (total && total > 0 && (approvedPostsByVersion[id] || 0) >= total ? "aprovado" : null);
+  const statusChip = (st: string | null) => {
+    if (!st) return null;
+    const map: Record<string, [string, string]> = {
+      aprovado: ["Aprovado", "bg-emerald-100 text-emerald-800"],
+      ajustes: ["Ajustes pedidos", "bg-amber-100 text-amber-800"],
+      reprovado: ["Reprovado", "bg-red-100 text-red-800"],
+    };
+    const m = map[st];
+    if (!m) return null;
+    return (
+      <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold", m[1])}>
+        {st === "aprovado" && <CheckCircle2 className="h-3 w-3" />} {m[0]}
+      </span>
+    );
+  };
   const older = useMemo(() => versions.slice(1), [versions]);
   const olderVisible = showAllVersions ? older : older.slice(0, VISIBLE_ROWS);
   const fmt = (d: string) => format(new Date(d), "d 'de' MMM 'de' yyyy", { locale: ptBR });
@@ -317,11 +333,7 @@ export default function ClientPortal() {
               <div className="min-w-0 flex-1 space-y-1.5">
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">Mais recente</span>
-                  {isApproved(featured.id, postCount) && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
-                      <CheckCircle2 className="h-3 w-3" /> Aprovado
-                    </span>
-                  )}
+                  {statusChip(statusOf(featured.id, postCount))}
                 </div>
                 <p className="text-lg sm:text-2xl font-bold leading-tight line-clamp-2">
                   {featured.hero_title?.trim() || featured.name}
@@ -352,11 +364,7 @@ export default function ClientPortal() {
                     className="w-full flex items-center justify-between gap-3 text-left border rounded-lg px-4 py-3 hover:bg-accent/50 transition-colors"
                   >
                     <span className="font-medium truncate min-w-0 flex-1">{v.projectName} — {v.name}</span>
-                    {approvedVersions.has(v.id) && (
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
-                        <CheckCircle2 className="h-3 w-3" /> Aprovado
-                      </span>
-                    )}
+                    {statusChip(overallByVersion[v.id] ?? null)}
                     <span className="text-sm text-muted-foreground shrink-0 flex items-center gap-2">
                       <span className="hidden sm:inline">{fmt(v.created_at)}</span>
                       <ArrowRight className="h-3.5 w-3.5" />
