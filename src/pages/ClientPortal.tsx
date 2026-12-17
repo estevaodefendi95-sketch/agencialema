@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Carousel, CarouselContent, CarouselItem, CarouselPrevious, CarouselNext, type CarouselApi } from "@/components/ui/carousel";
 import { cn } from "@/lib/utils";
 import * as Icons from "lucide-react";
-import { Presentation as PresentationIcon, ChevronDown, Building2, ArrowLeft, ArrowRight } from "lucide-react";
+import { Presentation as PresentationIcon, ChevronDown, Building2, ArrowLeft, ArrowRight, CheckCircle2 } from "lucide-react";
 import { format } from "date-fns";
 import PlanningPage from "@/components/presentation/PlanningPage";
 import { getFeedItems } from "@/components/presentation/mediaUtils";
@@ -57,6 +57,9 @@ export default function ClientPortal() {
   const [about, setAbout] = useState<About | null>(null);
   const [cover, setCover] = useState<string | null>(null);
   const [postCount, setPostCount] = useState<number | null>(null);
+  // versões com a apresentação inteira aprovada pelo cliente (post_id nulo) + posts aprovados por versão
+  const [approvedVersions, setApprovedVersions] = useState<Set<string>>(new Set());
+  const [approvedPostsByVersion, setApprovedPostsByVersion] = useState<Record<string, number>>({});
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [loadingSnapshot, setLoadingSnapshot] = useState(false);
 
@@ -188,6 +191,35 @@ export default function ClientPortal() {
   }, [selectedVersionId]);
 
   const featured = versions[0] || null;
+
+  useEffect(() => {
+    const ids = versions.map((v) => v.id);
+    if (ids.length === 0) return;
+    (async () => {
+      const { data } = await supabase
+        .from("presentation_feedback" as any)
+        .select("version_id, post_id, status, author_role, created_at")
+        .in("version_id", ids)
+        .eq("author_role", "cliente")
+        .order("created_at", { ascending: true });
+      const overall = new Map<string, string | null>();
+      const posts = new Map<string, Map<string, string | null>>();
+      ((data || []) as any[]).forEach((r) => {
+        if (!r.status) return;
+        if (!r.post_id) overall.set(r.version_id, r.status);
+        else {
+          if (!posts.has(r.version_id)) posts.set(r.version_id, new Map());
+          posts.get(r.version_id)!.set(r.post_id, r.status);
+        }
+      });
+      setApprovedVersions(new Set([...overall].filter(([, st]) => st === "aprovado").map(([id]) => id)));
+      const counts: Record<string, number> = {};
+      posts.forEach((m, id) => { counts[id] = [...m.values()].filter((st) => st === "aprovado").length; });
+      setApprovedPostsByVersion(counts);
+    })();
+  }, [versions]);
+  const isApproved = (id: string, total?: number | null) =>
+    approvedVersions.has(id) || (!!total && total > 0 && (approvedPostsByVersion[id] || 0) >= total);
   const older = useMemo(() => versions.slice(1), [versions]);
   const olderVisible = showAllVersions ? older : older.slice(0, VISIBLE_ROWS);
   const fmt = (d: string) => format(new Date(d), "d 'de' MMM 'de' yyyy", { locale: ptBR });
@@ -283,7 +315,14 @@ export default function ClientPortal() {
                 )}
               </div>
               <div className="min-w-0 flex-1 space-y-1.5">
-                <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">Mais recente</span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">Mais recente</span>
+                  {isApproved(featured.id, postCount) && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                      <CheckCircle2 className="h-3 w-3" /> Aprovado
+                    </span>
+                  )}
+                </div>
                 <p className="text-lg sm:text-2xl font-bold leading-tight line-clamp-2">
                   {featured.hero_title?.trim() || featured.name}
                 </p>
@@ -312,7 +351,12 @@ export default function ClientPortal() {
                     onClick={() => setSelectedVersionId(v.id)}
                     className="w-full flex items-center justify-between gap-3 text-left border rounded-lg px-4 py-3 hover:bg-accent/50 transition-colors"
                   >
-                    <span className="font-medium truncate">{v.projectName} — {v.name}</span>
+                    <span className="font-medium truncate min-w-0 flex-1">{v.projectName} — {v.name}</span>
+                    {approvedVersions.has(v.id) && (
+                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        <CheckCircle2 className="h-3 w-3" /> Aprovado
+                      </span>
+                    )}
                     <span className="text-sm text-muted-foreground shrink-0 flex items-center gap-2">
                       <span className="hidden sm:inline">{fmt(v.created_at)}</span>
                       <ArrowRight className="h-3.5 w-3.5" />

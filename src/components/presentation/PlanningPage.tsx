@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { format, isToday, parseISO } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { Grid3x3, CalendarDays, Rocket, ChevronLeft, ChevronRight, Clock, Presentation as PresentationIcon, ArrowLeft } from "lucide-react";
+import { Grid3x3, CalendarDays, Rocket, ChevronLeft, ChevronRight, Clock, Presentation as PresentationIcon, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import PresentationView, {
@@ -106,6 +106,17 @@ export default function PlanningPage({
   }, [sorted]);
   const nextPost = upcoming.find(isScheduled) || null;
 
+  // Planejamento aprovado: o cliente aprovou a apresentação inteira ou todos os posts.
+  const overallApproved = latestStatus(fb.rows, null) === "aprovado";
+  const allPostsApproved = upcoming.length > 0 && upcoming.every((p) => latestStatus(fb.rows, p.id) === "aprovado");
+  const planningApproved = overallApproved || allPostsApproved;
+  const approvedAt = useMemo(() => {
+    if (!planningApproved) return "";
+    const rows = fb.rows.filter((r) => r.author_role === "cliente" && r.status === "aprovado");
+    const last = rows[rows.length - 1];
+    return last ? format(new Date(last.created_at), "dd/MM/yyyy", { locale: ptBR }) : "";
+  }, [planningApproved, fb.rows]);
+
   const username = String(profile.username || "").replace(/^@/, "") || (pres.hero_title || "perfil").toLowerCase();
   const displayName = profile.display_name || pres.hero_title || "";
   const initials = (displayName || username).split(/\s+/).map((w: string) => w[0]).join("").slice(0, 2).toUpperCase();
@@ -185,6 +196,15 @@ export default function PlanningPage({
 
         {review && (
           <div className="mt-6 rounded-2xl bg-white border border-black/[0.07] p-4 sm:p-5 shadow-[0_1px_2px_rgba(20,20,20,0.04)]">
+            {planningApproved && (
+              <div className="mb-4 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
+                <CheckCircle2 className="h-6 w-6 shrink-0 text-emerald-600" />
+                <div>
+                  <p className="font-bold leading-tight">Planejamento aprovado</p>
+                  <p className="text-xs opacity-80">Você já aprovou este planejamento{approvedAt ? ` em ${approvedAt}` : ""}. Obrigado! A equipe da Lema já foi avisada.</p>
+                </div>
+              </div>
+            )}
             <div className="grid gap-5 md:grid-cols-[1fr_1.2fr] md:items-start">
               <div>
                 <h2 className="font-extrabold text-lg tracking-tight">Sua aprovação</h2>
