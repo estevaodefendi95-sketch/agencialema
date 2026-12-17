@@ -330,7 +330,7 @@ export default function AdminSettings() {
                 {b.image_mobile_url && (
                   <button type="button" className="text-[10px] text-destructive mt-0.5" onClick={() => patchBanner(b.id, { image_mobile_url: null })}>Remover</button>
                 )}
-                <p className="text-[10px] text-muted-foreground w-36 mt-1 leading-snug">Recomendado: 800×1000px (4:5).</p>
+                <p className="text-[10px] text-muted-foreground w-36 mt-1 leading-snug">Recomendado: 1000×1000px (1:1).</p>
                 <input
                   id={`banner-mobile-file-${b.id}`}
                   type="file"
@@ -398,7 +398,7 @@ export default function AdminSettings() {
             <Textarea rows={5} value={about.body || ""} onChange={(e) => setAbout((a) => ({ ...a, body: e.target.value }))} placeholder="Conte o que a Lema faz e quais novos serviços oferece" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            {([["image_url", "Banner (computador)", "about", "Recomendado: 1000×625px"], ["image_mobile_url", "Banner (celular)", "about-mobile", "Recomendado: 800×1000px"]] as const).map(([field, label, target, hint]) => (
+            {([["image_url", "Banner (computador)", "about", "Recomendado: 1000×625px"], ["image_mobile_url", "Banner (celular)", "about-mobile", "Recomendado: 1000×1000px"]] as const).map(([field, label, target, hint]) => (
               <div key={field} className="space-y-2">
                 <Label>{label}</Label>
                 {about[field] ? (
@@ -514,7 +514,7 @@ export default function AdminSettings() {
             else setLogoUrl(url);
           }}
           circular={cropTarget === "app" || cropTarget === "login"}
-          aspect={cropTarget === "banner" ? 4 : cropTarget === "about" ? 1.6 : cropTarget === "banner-mobile" || cropTarget === "about-mobile" ? 0.8 : 1}
+          aspect={cropTarget === "banner" ? 4 : cropTarget === "about" ? 1.6 : cropTarget === "banner-mobile" || cropTarget === "about-mobile" ? 1 : 1}
           uploadPath={cropTarget === "app" || cropTarget === "login" ? `logos/${cropTarget}-logo-${Date.now()}.png` : `portal/${cropTarget}/${Date.now()}.png`}
         />
       )}

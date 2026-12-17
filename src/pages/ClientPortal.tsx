@@ -410,15 +410,18 @@ function BannerCarousel({ banners }: { banners: Banner[] }) {
           {banners.map((b) => (
             <CarouselItem key={b.id}>
               <Wrapper banner={b}>
-                <div className={cn("relative w-full rounded-xl overflow-hidden bg-muted sm:aspect-[4/1]", b.image_mobile_url ? "aspect-[4/5]" : "aspect-[16/9]")}>
+                <div className={cn("relative w-full rounded-xl overflow-hidden bg-muted sm:aspect-[4/1]", b.image_mobile_url ? "aspect-square" : "aspect-[16/9]")}>
                   <picture>
                     {b.image_mobile_url && <source media="(max-width: 639px)" srcSet={b.image_mobile_url} />}
                     <img src={b.image_url} alt={b.title || ""} className="w-full h-full object-cover" />
                   </picture>
                   {b.title && (
-                    <div className="absolute left-4 bottom-4 right-4 sm:left-6 sm:bottom-5">
-                      <span className="inline-block max-w-full rounded-full bg-black/50 backdrop-blur-sm px-4 py-1.5 text-sm sm:text-base font-semibold text-white">{b.title}</span>
-                    </div>
+                    <>
+                      <div className="absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-black/75 via-black/40 to-transparent pointer-events-none" />
+                      <div className="absolute left-5 right-5 bottom-5 sm:left-8 sm:right-8 sm:bottom-6">
+                        <span className="block max-w-2xl text-xl sm:text-2xl lg:text-3xl font-extrabold leading-tight text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)]">{b.title}</span>
+                      </div>
+                    </>
                   )}
                 </div>
               </Wrapper>
