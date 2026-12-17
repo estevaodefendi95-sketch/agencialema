@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import CompanyIgProfile from "@/components/CompanyIgProfile";
+import { CompanyFormDialog } from "@/components/CompanyFormDialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -75,6 +76,7 @@ export default function CompanyDetail() {
 
   const [deleteProjectId, setDeleteProjectId] = useState<string | null>(null);
   const [planningPopoverOpen, setPlanningPopoverOpen] = useState(false);
+  const [companyEditOpen, setCompanyEditOpen] = useState(false);
 
   const load = async () => {
     if (!companyId) return;
@@ -249,7 +251,14 @@ export default function CompanyDetail() {
               </div>
             )}
             <div>
-              <CardTitle className="text-xl">{company.name}</CardTitle>
+              <div className="flex items-center gap-2">
+                <CardTitle className="text-xl">{company.name}</CardTitle>
+                {isAdmin && (
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => setCompanyEditOpen(true)} title="Editar cliente">
+                    <Pencil className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
               {company.description && <CardDescription className="mt-1 max-w-xl break-words">{company.description}</CardDescription>}
               {(company.website_url || company.instagram_url) && (
                 <div className="flex items-center gap-3 mt-2">
@@ -301,6 +310,8 @@ export default function CompanyDetail() {
           <CompanyDocuments companyId={company.id} canManage={canEdit} />
         </CardContent>
       </Card>
+
+      <CompanyFormDialog open={companyEditOpen} onOpenChange={setCompanyEditOpen} company={company as any} onSaved={load} />
 
       <Tabs defaultValue="tarefas" className="space-y-4">
         <TabsList>

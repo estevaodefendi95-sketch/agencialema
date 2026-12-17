@@ -22,6 +22,7 @@ import { ColorSwatchPicker } from "@/components/ColorSwatchPicker";
 import { getEntityColor, PROJECT_COLOR_PALETTE } from "@/lib/colorPalette";
 import { WORKFLOW_ROLES } from "@/lib/workflowRoles";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { CompanyFormDialog, type Company } from "@/components/CompanyFormDialog";
 
 type WorkflowProfile = { id: string; full_name: string | null; nickname: string | null; avatar_url: string | null };
 type WorkflowRow = { company_id: string; role_key: string; user_id: string };
@@ -45,20 +46,6 @@ function formatWorkflowLines(rows: WorkflowRow[], profileMap: Record<string, Wor
   return lines;
 }
 
-interface Company {
-  id: string;
-  name: string;
-  slug: string | null;
-  description: string | null;
-  logo_url: string | null;
-  website_url: string | null;
-  instagram_url: string | null;
-  planning_label: string | null;
-  is_master: boolean;
-  created_at: string;
-  color: string | null;
-}
-
 export default function Companies() {
   const { isAdmin, isEditor } = useAuth();
   const { toast } = useToast();
@@ -70,15 +57,6 @@ export default function Companies() {
   const [planningPopoverFor, setPlanningPopoverFor] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Company | null>(null);
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [websiteUrl, setWebsiteUrl] = useState("");
-  const [instagramUrl, setInstagramUrl] = useState("");
-  const [planningLabel, setPlanningLabel] = useState("");
-  const [companyColor, setCompanyColor] = useState<string | null>(null);
-  const [cropFile, setCropFile] = useState<File | null>(null);
-  const canManageDocs = isAdmin || isEditor;
   const isMobile = useIsMobile();
   const [viewMode, setViewMode] = useState<"card" | "lista">(() =>
     (localStorage.getItem("view-mode-empresas") as "card" | "lista") || "card"
@@ -90,8 +68,6 @@ export default function Companies() {
   const [workflowProfiles, setWorkflowProfiles] = useState<Record<string, WorkflowProfile>>({});
   // Fluxo Operacional dentro do diálogo Editar/Nova Empresa: quem tem acesso
   // à empresa (pool de seleção) e a seleção atual por função.
-  const [workflowMembers, setWorkflowMembers] = useState<WorkflowProfile[]>([]);
-  const [workflowSelection, setWorkflowSelection] = useState<Record<string, string[]>>({});
 
   const load = async () => {
     const { data } = await supabase.from("companies").select("*").order("name");
@@ -143,40 +119,7 @@ export default function Companies() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loaded, companies, searchParams, isAdmin]);
 
-  // Quem tem acesso à empresa em edição (mesmo critério do NewTaskDialog:
-  // user_company_access aprovado, sem clientes, + admins) — pool de seleção
-  // do Fluxo Operacional. Vazio pra empresa nova (ainda sem acesso liberado).
-  useEffect(() => {
-    if (!editing) {
-      setWorkflowMembers([]);
-      return;
-    }
-    (async () => {
-      const [{ data: accessRows }, { data: adminProfiles }] = await Promise.all([
-        (supabase.from as any)("user_company_access")
-          .select("user_id, profiles(id, full_name, nickname, avatar_url, status)")
-          .eq("company_id", editing.id),
-        (supabase.rpc as any)("get_admin_profiles"),
-      ]);
-      const candidateIds = Array.from(new Set((accessRows || []).map((r: any) => r.user_id)));
-      let roleByUser: Record<string, string> = {};
-      if (candidateIds.length > 0) {
-        const { data: roleRows } = await (supabase.from as any)("user_roles").select("user_id, role").in("user_id", candidateIds);
-        (roleRows || []).forEach((r: any) => { roleByUser[r.user_id] = r.role; });
-      }
-      const byId: Record<string, WorkflowProfile> = {};
-      (accessRows || []).forEach((r: any) => {
-        const p = r.profiles;
-        if (p && p.status === "aprovado" && roleByUser[r.user_id] !== "cliente") {
-          byId[p.id] = { id: p.id, full_name: p.full_name, nickname: p.nickname, avatar_url: p.avatar_url };
-        }
-      });
-      (adminProfiles || []).forEach((p: any) => {
-        byId[p.id] = { id: p.id, full_name: p.full_name, nickname: p.nickname, avatar_url: p.avatar_url };
-      });
-      setWorkflowMembers(Object.values(byId));
-    })();
-  }, [editing]);
+
 
   const toggleViewMode = (mode: "card" | "lista") => {
     setViewMode(mode);
@@ -185,67 +128,11 @@ export default function Companies() {
 
   const openNew = () => {
     setEditing(null);
-    setName(""); setDescription(""); setLogoUrl(null);
-    setWebsiteUrl(""); setInstagramUrl(""); setPlanningLabel("");
-    setCompanyColor(null);
-    setWorkflowSelection({});
     setOpen(true);
   };
   const openEdit = (c: Company) => {
     setEditing(c);
-    setName(c.name); setDescription(c.description || ""); setLogoUrl(c.logo_url);
-    setWebsiteUrl(c.website_url || ""); setInstagramUrl(c.instagram_url || ""); setPlanningLabel(c.planning_label || "");
-    setCompanyColor(c.color || null);
-    const selection: Record<string, string[]> = {};
-    workflowRows.filter((r) => r.company_id === c.id).forEach((r) => {
-      (selection[r.role_key] ||= []).push(r.user_id);
-    });
-    setWorkflowSelection(selection);
     setOpen(true);
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) setCropFile(file);
-    e.target.value = "";
-  };
-
-  // Sincroniza o Fluxo Operacional da empresa: apaga tudo que já existia e
-  // regrava a seleção atual — mais simples que diff, e só admin chega aqui.
-  const saveWorkflowRoles = async (companyId: string) => {
-    await (supabase.from as any)("company_workflow_roles").delete().eq("company_id", companyId);
-    const rows: { company_id: string; role_key: string; user_id: string }[] = [];
-    Object.entries(workflowSelection).forEach(([roleKey, userIds]) => {
-      userIds.forEach((uid) => rows.push({ company_id: companyId, role_key: roleKey, user_id: uid }));
-    });
-    if (rows.length > 0) {
-      await (supabase.from as any)("company_workflow_roles").insert(rows);
-    }
-  };
-
-  const save = async () => {
-    const slug = name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-    const fields = {
-      name,
-      description,
-      slug,
-      logo_url: logoUrl,
-      website_url: websiteUrl || null,
-      instagram_url: instagramUrl || null,
-      planning_label: planningLabel || null,
-      color: companyColor,
-    };
-    if (editing) {
-      await supabase.from("companies").update(fields as any).eq("id", editing.id);
-      await saveWorkflowRoles(editing.id);
-      toast({ title: "Empresa atualizada" });
-    } else {
-      const { data: created } = await supabase.from("companies").insert(fields as any).select().single();
-      if (created) await saveWorkflowRoles(created.id);
-      toast({ title: "Empresa criada" });
-    }
-    setOpen(false);
-    load();
   };
 
   const remove = async (id: string) => {
@@ -491,111 +378,7 @@ export default function Companies() {
         </>
       )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto scrollbar-hide">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              {editing ? "Editar Empresa" : "Nova Empresa"}
-              {editing?.is_master && (
-                <Badge variant="outline" className="gap-1 text-[10px] font-normal">
-                  <Crown className="h-3 w-3" /> Master
-                </Badge>
-              )}
-            </DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Nome</Label>
-              <div className="flex items-center gap-3">
-                <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nome da empresa" className="flex-1" />
-                <ColorSwatchPicker
-                  value={companyColor}
-                  onChange={setCompanyColor}
-                  palette={PROJECT_COLOR_PALETTE}
-                  allowNone
-                  fallbackColor={getEntityColor(editing?.id || "", null, PROJECT_COLOR_PALETTE)}
-                />
-              </div>
-            </div>
-            <div className="space-y-3">
-              <Label>Fluxo Operacional</Label>
-              {!editing && (
-                <p className="text-xs text-muted-foreground">
-                  Disponível depois de criar a empresa e liberar acesso pra alguém.
-                </p>
-              )}
-              {WORKFLOW_ROLES.map((role) => (
-                <div key={role.key} className="space-y-1.5">
-                  <Label className="text-xs font-normal text-muted-foreground">{role.label}</Label>
-                  <AssigneeMultiSelect
-                    profiles={workflowMembers}
-                    selected={workflowSelection[role.key] || []}
-                    onChange={(ids) => setWorkflowSelection((prev) => ({ ...prev, [role.key]: ids }))}
-                    disabled={!editing}
-                    placeholder={editing ? "Ninguém selecionado" : "—"}
-                    hidePrimaryNote
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="space-y-2">
-              <Label>Descrição</Label>
-              <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Breve descrição" rows={4} />
-            </div>
-            <div className="space-y-2">
-              <Label>Link</Label>
-              <Input type="url" value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} placeholder="https://exemplo.com" />
-            </div>
-            <div className="space-y-2">
-              <Label>Instagram</Label>
-              <Input value={instagramUrl} onChange={(e) => setInstagramUrl(e.target.value)} placeholder="https://instagram.com/exemplo" />
-            </div>
-            <div className="space-y-2">
-              <Label>Nome do botão de planejamento</Label>
-              <Input value={planningLabel} onChange={(e) => setPlanningLabel(e.target.value)} placeholder="Planejamento" />
-            </div>
-            <div className="space-y-2">
-              <Label>Logo</Label>
-              {logoUrl ? (
-                <div className="flex items-center gap-3">
-                  <img src={logoUrl} alt="Logo" className="h-12 w-12 object-cover rounded-full border-2 border-border shadow-sm" />
-                  <Button variant="ghost" size="sm" onClick={() => setLogoUrl(null)}>
-                    <X className="h-4 w-4 mr-1" /> Remover
-                  </Button>
-                </div>
-              ) : (
-                <label className="flex items-center gap-2 cursor-pointer text-sm text-muted-foreground hover:text-foreground transition-colors">
-                  <Upload className="h-4 w-4" />
-                  Upload logo
-                  <input type="file" accept="image/*" className="hidden" onChange={handleFileSelect} />
-                </label>
-              )}
-            </div>
-
-            {editing && (
-              <>
-                <Separator />
-                <CompanyDocuments companyId={editing.id} canManage={canManageDocs} />
-              </>
-            )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-            <Button onClick={save}>{editing ? "Salvar" : "Criar"}</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {cropFile && (
-        <ImageCropper
-          file={cropFile}
-          open={!!cropFile}
-          onClose={() => setCropFile(null)}
-          onCropped={(url) => setLogoUrl(url)}
-          circular
-          uploadPath={`logos/company-${Date.now()}.png`}
-        />
-      )}
+      <CompanyFormDialog open={open} onOpenChange={setOpen} company={editing} onSaved={load} />
     </div>
   );
 }
