@@ -90,7 +90,7 @@ export function ProjectTimeline({
   return (
     <div className="rounded-lg border bg-card">
       <div className="flex items-center gap-2 border-b px-3 py-2">
-        <Button variant="outline" size="sm" onClick={() => setStart(addDays(startOfWeek(new Date(), { weekStartsOn: 1 }), -7))}>
+        <Button variant="outline" size="sm" className="h-8 px-3 text-xs" onClick={() => setStart(addDays(startOfWeek(new Date(), { weekStartsOn: 1 }), -7))}>
           Hoje
         </Button>
         <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setStart((s) => addDays(s, -7))} aria-label="Semana anterior">
